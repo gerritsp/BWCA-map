@@ -13,7 +13,7 @@ charset-normalizer==3.5.2
     # via requests
 geopandas==1.2.0
     # via -r requirements-app.txt
-idna==3.20
+idna==3.21
     # via requests
 numpy==2.5.5
     # via
