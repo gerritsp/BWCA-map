@@ -107,7 +107,7 @@ const LAKES_URL = "__LAKES_URL__";
         map.setMinZoom(map.getZoom());
     }
 
-    let mode = "explore", selectedLayer = null, selectionRequest = 0;
+    let mode = "route", selectedLayer = null, selectionRequest = 0;
     const content = document.getElementById("lake-content");
     const closeDetails = document.getElementById("close-details");
     const lakeDetailsEnabled = document.getElementById("lake-details-enabled");
@@ -349,7 +349,7 @@ const LAKES_URL = "__LAKES_URL__";
         const layer = lakeLayersByGuid.get(guid);
         if (!layer) return;
         map.fitBounds(layer.getBounds(), { maxZoom: 14 });
-        if (lakeDetailsEnabled.checked) openLakeData(layer, guid);
+        if (mode === "explore" && lakeDetailsEnabled.checked) openLakeData(layer, guid);
       } catch (err) { console.error("lake hash zoom failed", err); }
     }
     zoomToLakeFromHash();
@@ -609,9 +609,13 @@ const LAKES_URL = "__LAKES_URL__";
         }
         document.getElementById("explore-mode").setAttribute("aria-pressed", String(mode === "explore"));
         document.getElementById("route-mode").setAttribute("aria-pressed", String(mode === "route"));
+        document.getElementById("mode-title").textContent = mode === "route" ? "Plan a route." : "Explore the water.";
+        lakeDetailsEnabled.closest("label").hidden = mode === "route";
+        document.getElementById("lake-details").hidden = mode === "route";
         document.getElementById("route-controls").hidden = mode !== "route";
         document.getElementById("mode-help").textContent = mode === "route" ? "Click your start, then your destination. Lake details stay closed while you plan." : "Click a lake to explore its details. Your map stays clear.";
     }
+    setMode(mode);
     document.getElementById("explore-mode").addEventListener("click", () => setMode("explore"));
     document.getElementById("route-mode").addEventListener("click", () => setMode("route"));
     document.getElementById("route-clear-btn").addEventListener("click", clearRoute);
