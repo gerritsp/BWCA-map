@@ -3,6 +3,12 @@ const lakeBundlePromises = new Map();
 function escapeHTML(value) {
     return String(value ?? "N/A").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+function portageTooltip(p) {
+    const name = p.name || (p.portage_number != null ? `Portage ${p.portage_number}` : "Unnamed portage");
+    const rods = Number.isFinite(p.length_rods) ? Number(p.length_rods.toFixed(1)) : null;
+    const length = rods == null ? "Rods unavailable" : `${rods} ${rods === 1 ? "rod" : "rods"}`;
+    return `${escapeHTML(name)} · ${length}`;
+}
 function fetchLakeBundle(unique_guid) {
     if (!lakeBundlePromises.has(unique_guid)) {
         const promise = fetch(`${LAKE_BUNDLES_URL}${encodeURIComponent(unique_guid)}.json`)
@@ -168,6 +174,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             const p = feature.properties;
             const label = escapeHTML(p.name || "(unnamed)");
             const rods = p.length_rods == null ? "N/A" : `${p.length_rods.toFixed(1)} rods`;
+            layer.bindTooltip(portageTooltip(p), {sticky: true});
             const snappedNote = (p.start_snapped || p.end_snapped)
                 ? '<span style="color:#7c3aed;font-size:11px;">Endpoint adjusted &mdash; not surveyed</span><br>'
                 : "";
@@ -236,6 +243,8 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         }
     }).addTo(map);
 
+    // Keep portages selectable where they overlap streams and burn polygons.
+    portagesLayer.bringToFront();
     const campsitesLayer = L.markerClusterGroup();
     L.geoJSON(campsites, {
         pointToLayer: function (feature, latlng) {
