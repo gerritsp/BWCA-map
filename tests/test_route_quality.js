@@ -8,11 +8,11 @@ const layer = name => read("bwca_graph_map_" + name + ".json");
 const lakes = turf.featureCollection(layer("lakes").shards.flatMap(file => read(file).features));
 const rivers = layer("rivers"), fires = layer("fires"), graph = layer("paddle_edges");
 const engine = Graph.createGraphEngine(turf, lakes, rivers, fires);
-Graph.loadPrecomputed(engine, graph);
+Graph.loadPrecomputed(engine, graph, layer("portages"));
 
 // Deterministic clicks spread across the entire lake, including bays.
-function points(name) {
-    const lake = lakes.features.find(l => l.properties.name === name);
+function points(name, guid) {
+    const lake = lakes.features.find(l => l.properties.name === name && (!guid || l.properties.unique_guid === guid));
     const [x, y, X, Y] = turf.bbox(lake);
     let seed = 417;
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -104,3 +104,65 @@ for (const [start, end, bay] of [
     engine.removeNode("end");
 }
 console.log("Island, disjoint water and three overlapping Jenny Bay click regressions passed.");
+
+// Pick the Moose with this portage's GUID. There are several Moose lakes.
+const carry = layer("portages").features.find(f => f.properties.portage_number === 879).properties;
+const moose = points("Moose", carry.unique_guid_a), flash = points("Flash", carry.unique_guid_b);
+for (const a of moose) for (const b of flash) {
+    for (const [role, [guid, coord]] of [["start", a], ["end", b]]) {
+        engine.addNode(role, guid, coord);
+        engine.ensurePaddleAttachment(role);
+        engine.wireRiverSnapEdges(role, guid, coord);
+    }
+    for (const [from, to] of [["start", "end"], ["end", "start"]]) {
+        const route = Graph.shortestPath(engine, from, to, {algorithm: "astar", geographicFloor: true});
+        assert(route);
+        const carries = route.edges.filter(e => e.kind === "portage");
+        assert.equal(carries.length, 1);
+        assert.match(carries[0].to, /^portage:879:[ab]$/);
+        assert(route.edges.some(e => e.kind === "approach" && Math.abs(e.weight - 40.9) < 0.2));
+        assert(!route.edges.some(e => e.perennial));
+    }
+    engine.clearRiverSnapEdges();
+    engine.removeNode("start");
+    engine.removeNode("end");
+}
+console.log("144 Moose–Flash pairs crossed portage 879 in both directions.");
+
+// Fire Lake Outlet has two landings in the middle of the same stream.
+// A direct click must follow the intervening reach, not jump to an endpoint.
+const outlet = rivers.features.find(f => f.properties.river_id === 1019);
+const from = "portage:602:b", to = "portage:607:a";
+const viaStream = Graph.shortestPath(engine, from, to, {streamMode: "include"});
+assert.deepEqual(viaStream.path, [from, from + ":stream", to + ":stream", to]);
+assert(viaStream.edges.every(e => e.perennial));
+const noStream = Graph.shortestPath(engine, from, to, {streamMode: "off"});
+assert(!noStream?.edges.some(e => e.perennial));
+for (const [start, end] of [[50, 110], [110, 50]]) {
+    for (const [role, meters] of [["start", start], ["end", end]]) {
+        const p = turf.along(outlet, meters, {units: "meters"}).geometry.coordinates;
+        assert(engine.attachStreamClick(role, outlet, p));
+    }
+    assert.equal(Graph.shortestPath(engine, "start", "end", {streamMode: "off"}), null);
+    const result = Graph.shortestPath(engine, "start", "end");
+    assert(result.edges.every(e => e.kind === "river" && e.perennial));
+    assert(Math.abs(result.distance - 60) < 0.1);
+    engine.removeNode("start");
+    engine.removeNode("end");
+}
+console.log("Perennial stream routing, fallback, exclusion and repeated stream clicks passed.");
+
+// Every added reach must retain a continuous chain after splitting at landings.
+const additions = rivers.features.filter(f =>
+    !f.properties.routable && f.properties.strm_type === "Stream (Perennial)");
+for (const {properties: p} of additions) {
+    const reachable = new Set([p.node_a]);
+    for (const id of reachable) {
+        if (reachable.has(p.node_b)) break;
+        for (const edge of engine.adjacency.get(id)) {
+            if (edge.perennial && edge.kind === "river") reachable.add(edge.to);
+        }
+    }
+    assert(reachable.has(p.node_b), `missing perennial reach ${p.river_id}`);
+}
+console.log(`Verified river continuity for ${additions.length} additional perennial reaches.`);

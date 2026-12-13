@@ -104,6 +104,12 @@
     }
 
     function shortestPath(engine, startNode, endNode, options = {}) {
+        // Try the established network first so an unverified creek cannot
+        // silently replace a mapped carry. "include" compares both at once.
+        if (engine.hasStreams() && (options.streamMode ?? "auto") === "auto") {
+            return shortestPath(engine, startNode, endNode, {...options, streamMode: "off"}) ||
+                shortestPath(engine, startNode, endNode, {...options, streamMode: "include"});
+        }
         // Validate saved lake geometry lazily. Every retry permanently resolves
         // at least one previously unchecked edge in both directions.
         for (;;) {
@@ -149,6 +155,7 @@
             if (current.node === endNode) break;
 
             for (const edge of engine.adjacency.get(current.node) || []) {
+                if (options.streamMode === "off" && (edge.perennial || engine.streamNodes.has(edge.to))) continue;
                 if (!options.allowEstimatedApproaches && edge.kind === "approach" &&
                     (current.node.includes(":estimate") || edge.to.includes(":estimate"))) continue;
                 const routeDistance = geographicFloor
@@ -358,7 +365,8 @@
         // feature has no fixed routing nodes, prefer an overlapping feature
         // with real access. Never join lake IDs based on names or proximity.
         function clickLake(lakeId, coord) {
-            const hasAccess = id => (accessPointsByLake.get(id) || []).some(n => fixedLakeNodes.has(n));
+            const hasAccess = id => (accessPointsByLake.get(id) || []).some(n =>
+                fixedLakeNodes.has(n) && !streamNodes.has(n));
             if (!lakeId || hasAccess(lakeId)) return lakeId;
             for (const [id, lake] of lakesById) {
                 if (hasAccess(id) && turf.booleanPointInPolygon(coord, lake)) return id;
@@ -582,6 +590,7 @@
         function removeNode(nodeId) {
             if (!nodes.has(nodeId)) return;
             const node = nodes.get(nodeId);
+            liveStops.delete(nodeId);
             for (const edge of adjacency.get(nodeId)) {
                 const neighborEdges = adjacency.get(edge.to);
                 const idx = neighborEdges.findIndex((e) => e.to === nodeId);
@@ -625,7 +634,7 @@
         // that's the whole point of precomputing. Leave undefined/null for
         // a brand-new edge (click-time wiring, or the build-time script's
         // first-ever pass over the data) and it'll be computed fresh.
-        function addEdge(a, b, weight, kind, geometry, precomputedCrossesBurn) {
+        function addEdge(a, b, weight, kind, geometry, precomputedCrossesBurn, perennial = false) {
             const isLandEdge = kind === "portage" || kind === "approach";
             const crossesBurn = isLandEdge && (
                 (precomputedCrossesBurn === undefined || precomputedCrossesBurn === null)
@@ -644,9 +653,159 @@
                 const ratio = Number.isFinite(weight) && weight >= 0 ? weight / directDistance : 0;
                 safeHeuristicScale = Math.min(safeHeuristicScale, ratio);
             }
-            const edge = { weight, kind, geometry, crossesBurn, directDistance };
+            const edge = { weight, kind, geometry, crossesBurn, directDistance, perennial };
             adjacency.get(a).push({ to: b, ...edge });
             adjacency.get(b).push({ to: a, ...edge });
+        }
+
+        // Extend the saved graph in memory. Keep the source layers intact so
+        // additional stream reaches can be excluded from a search independently.
+        const streamNodes = new Set();
+        const streamStops = new Map();
+        const liveStops = new Map();
+        function extendNetwork(data, portages) {
+            const streams = (rivers?.features || []).filter(f =>
+                !f.properties.routable && f.properties.strm_type === "Stream (Perennial)");
+            if (!streams.length && !portages) return data;
+            const rows = data.nodes.slice(), edges = data.edges.slice();
+            const byId = new Map(rows.map(row => [row[0], row]));
+            const access = new Map();
+            const attached = new Set();
+            for (const [a, b, , kind] of edges) {
+                if (kind !== "portage") {
+                    attached.add(a);
+                    attached.add(b);
+                }
+            }
+            for (const [id, guid] of rows) {
+                if (!guid || !attached.has(id)) continue;
+                if (!access.has(guid)) access.set(guid, []);
+                access.get(guid).push(id);
+            }
+            function insert(id, guid, coord) {
+                if (byId.has(id)) return;
+                const row = [id, guid, coord];
+                rows.push(row);
+                byId.set(id, row);
+                if (!guid) return;
+                if (!access.has(guid)) access.set(guid, []);
+                // These are lower bounds only. checkPaddles validates every
+                // selected chord or replaces it via the mesh before display.
+                for (const other of access.get(guid)) {
+                    edges.push([id, other, greatCircleMeters(coord, byId.get(other)[2]), "paddle", null, false]);
+                }
+                access.get(guid).push(id);
+            }
+            function approach(a, b, stream = false) {
+                edges.push([a, b, greatCircleMeters(byId.get(a)[2], byId.get(b)[2]),
+                    "approach", null, undefined, stream]);
+            }
+
+            const boxes = streams.map(f => turf.bbox(f));
+            const stops = new Map();
+            for (const {properties: p} of portages?.features || []) {
+                if (p.routing_status !== "review" || !p.routing_geometry_valid) continue;
+                for (const side of ["a", "b"]) {
+                    const id = `portage:${p.portage_number}:${side}`;
+                    if (attached.has(id) || !byId.has(id) || p["routing_type_" + side] !== "unresolved") continue;
+                    const coord = byId.get(id)[2];
+                    const [x, y] = coord;
+                    const guid = p["unique_guid_" + side];
+                    const lake = lakesById.get(guid);
+                    // USFS 5213 ends about 41 m short of its recorded Moose
+                    // shoreline. Bound this exception to that specific landing.
+                    if (p.usfs_id === 5213 && side === "a" && lake && p.lake_a === "Moose" && p.lake_b === "Flash") {
+                        const shore = nearestShore(lake, coord);
+                        if (shore.distance <= 45) {
+                            insert(id + ":moose", guid, shore.point);
+                            approach(id, id + ":moose");
+                            continue;
+                        }
+                    }
+                    // A stale lake assignment can leave a landing inside a
+                    // different mapped lake. Only attach at the actual point.
+                    const containing = lakeIndex().find(({box, feature}) =>
+                        x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
+                        turf.booleanPointInPolygon(coord, feature));
+                    if (containing) {
+                        insert(id + ":water-match", containing.feature.properties.unique_guid, coord);
+                        approach(id, id + ":water-match");
+                        continue;
+                    }
+                    let best = null;
+                    for (let i = 0; i < streams.length; i++) {
+                        if (!bboxesOverlap(boxes[i], [x - 0.0004, y - 0.0003, x + 0.0004, y + 0.0003])) continue;
+                        const snap = turf.nearestPointOnLine(streams[i], coord, {units: "meters"});
+                        const distance = snap.properties.pointDistance;
+                        if (distance <= LAKE_MATCH_BUFFER_METERS && (!best || distance < best.distance)) {
+                            best = {feature: streams[i], distance, snap};
+                        }
+                    }
+                    if (!best) continue;
+                    const {feature, snap} = best;
+                    const anchor = id + ":stream";
+                    insert(anchor, null, snap.geometry.coordinates);
+                    approach(id, anchor, true);
+                    if (!stops.has(feature)) stops.set(feature, []);
+                    stops.get(feature).push({id: anchor, at: snap.properties.totalDistance});
+                }
+            }
+
+            for (const feature of streams) {
+                const p = feature.properties;
+                const coords = feature.geometry.coordinates;
+                for (const side of ["a", "b"]) {
+                    const id = p["node_" + side], guid = p["unique_guid_" + side];
+                    const coord = side === "a" ? coords[0] : coords[coords.length - 1];
+                    const lake = lakesById.get(guid);
+                    const near = lake && (turf.booleanPointInPolygon(coord, lake) ||
+                        nearestShore(lake, coord).distance <= LAKE_MATCH_BUFFER_METERS);
+                    if (!byId.has(id)) streamNodes.add(id);
+                    insert(id, near ? guid : null, coord);
+                }
+                const length = turf.length(feature, {units: "meters"});
+                const points = [{id: p.node_a, at: 0}, ...(stops.get(feature) || []), {id: p.node_b, at: length}];
+                points.sort((a, b) => a.at - b.at);
+                streamStops.set(feature, points);
+                for (let j = 1; j < points.length; j++) {
+                    const a = points[j - 1], b = points[j];
+                    const geometry = points.length === 2 ? feature.geometry : sliceStream(feature, a, b);
+                    edges.push([a.id, b.id, b.at - a.at, "river", geometry, false, true]);
+                }
+            }
+            return {...data, nodes: rows, edges};
+        }
+
+        let lakeBoxes;
+        function lakeIndex() {
+            if (!lakeBoxes) lakeBoxes = lakes.features.map(feature => ({feature, box: turf.bbox(feature)}));
+            return lakeBoxes;
+        }
+
+        function sliceStream(feature, a, b) {
+            if (b.at - a.at < 0.001) return null;
+            return turf.lineSliceAlong(feature, a.at, b.at, {units: "meters"}).geometry;
+        }
+
+        // Split at a live click without changing the permanent stream edges.
+        function attachStreamClick(role, feature, coord) {
+            const points = streamStops.get(feature);
+            if (!points) return null;
+            const snap = turf.nearestPointOnLine(feature, coord, {units: "meters"});
+            const point = {id: role, at: snap.properties.totalDistance};
+            addNode(role, null, snap.geometry.coordinates);
+            const clicks = [...liveStops.values()].filter(p => p.feature === feature);
+            const ordered = [...points, ...clicks, point].sort((a, b) => a.at - b.at);
+            const i = ordered.indexOf(point);
+            for (const neighbor of [ordered[i - 1], ordered[i + 1]]) {
+                if (!neighbor) continue;
+                const [a, b] = neighbor.at < point.at ? [neighbor, point] : [point, neighbor];
+                const geometry = sliceStream(feature, a, b) ||
+                    turf.lineString([nodes.get(a.id).coord, nodes.get(b.id).coord]).geometry;
+                addEdge(a.id, b.id, b.at - a.at, "river", geometry, false, true);
+            }
+            liveStops.set(role, {...point, feature});
+            return snap.geometry.coordinates;
         }
 
         // ---- River-snap routing (click-time only) ----
@@ -735,7 +894,8 @@
             simplifiedLake, preparedLake, lineStaysInLake, lakeBoundaryPoints, checkPaddles,
             buildLakeVertexGraph, wirePaddleEdges, ensurePaddleAttachment, attachPortageLanding,
             addNode, removeNode, addEdge,
-            wireRiverSnapEdges, clearRiverSnapEdges, edgeCrossesBurn,
+            wireRiverSnapEdges, clearRiverSnapEdges, edgeCrossesBurn, extendNetwork, attachStreamClick,
+            streamNodes, hasStreams: () => streamStops.size > 0,
             heuristicScale: () => safeHeuristicScale,
         };
     }
@@ -761,7 +921,8 @@
         return { nodes, edges, vertexGraphLakes: [...engine.vertexGraphBuilt] };
     }
 
-    function loadPrecomputed(engine, data) {
+    function loadPrecomputed(engine, data, portages) {
+        data = engine.extendNetwork(data, portages);
         for (const [id, lakeId, coord] of data.nodes) {
             engine.nodes.set(id, { lakeId, coord, vector: sphereVector(coord) });
             engine.adjacency.set(id, []);
@@ -786,6 +947,7 @@
                 return id;
             }
             const shore = id + ":landing-shore";
+            if (engine.streamNodes.has(id)) engine.streamNodes.add(shore);
             engine.nodes.set(shore, {lakeId, coord: point, vector: sphereVector(point)});
             engine.adjacency.set(shore, []);
             engine.accessPointsByLake.get(lakeId).push(shore);
@@ -794,7 +956,7 @@
             shoreline.set(id, shore);
             return shore;
         }
-        for (let [a, b, weight, kind, geometry, crossesBurn] of data.edges) {
+        for (let [a, b, weight, kind, geometry, crossesBurn, perennial] of data.edges) {
             // Review connectors with an unmapped shore cannot be certified as water.
             if (kind === "paddle" && (!engine.nodes.get(a).lakeId || !engine.nodes.get(b).lakeId)) {
                 kind = "approach";
@@ -820,7 +982,7 @@
                 type: "LineString",
                 coordinates: [engine.nodes.get(a).coord, engine.nodes.get(b).coord],
             };
-            engine.addEdge(a, b, weight, kind, resolvedGeometry, crossesBurn);
+            engine.addEdge(a, b, weight, kind, resolvedGeometry, crossesBurn, perennial);
         }
         for (const [id, lakeId] of data.nodes) {
             if (lakeId && (!shoreline.has(id) || shoreline.get(id) === id) && !id.startsWith("vertex:") && engine.adjacency.get(id).length) {
