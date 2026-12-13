@@ -502,6 +502,7 @@ const LAKES_URL = "__LAKES_URL__";
                 interactive: false,
                 style: (feature) => ({
                     color: ROUTE_COLORS[feature.properties.kind],
+                    smoothFactor: 0, // Keep shoreline bends when zooming out.
                     weight: 5,
                     opacity: 0.9,
                     dashArray: feature.properties.kind === "portage" ? "2 6" :

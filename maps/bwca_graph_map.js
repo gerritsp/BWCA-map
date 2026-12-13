@@ -502,6 +502,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                 interactive: false,
                 style: (feature) => ({
                     color: ROUTE_COLORS[feature.properties.kind],
+                    smoothFactor: 0, // Keep shoreline bends when zooming out.
                     weight: 5,
                     opacity: 0.9,
                     dashArray: feature.properties.kind === "portage" ? "2 6" :

@@ -17,8 +17,8 @@
 
     const ROD_TO_METERS = 5.0292;
     const LAKE_MATCH_BUFFER_METERS = 25;
-    const SHORE_TOLERANCE_METERS = 3;
-    const MIN_STRETCH_METERS = 0.5;
+    // Coordinates in the site data are rounded to six decimal places.
+    const LANDING_ROUNDING_METERS = 0.15;
     const MAX_LAKE_VERTICES = 24;
     const SIMPLIFY_TOLERANCE_DEG = 0.00015;
     const EARTH_RADIUS_METERS = 6371008.8;
@@ -104,6 +104,15 @@
     }
 
     function shortestPath(engine, startNode, endNode, options = {}) {
+        // Validate saved lake geometry lazily. Every retry permanently resolves
+        // at least one previously unchecked edge in both directions.
+        for (;;) {
+            const route = search(engine, startNode, endNode, options);
+            if (!route || !engine.checkPaddles || !engine.checkPaddles(route)) return route;
+        }
+    }
+
+    function search(engine, startNode, endNode, options) {
         const algorithm = options.algorithm || "dijkstra";
         if (!new Set(["dijkstra", "astar"]).has(algorithm)) {
             throw new Error(`Unknown routing algorithm: ${algorithm}`);
@@ -217,47 +226,93 @@
                     preparedLakeCache.set(lakeId, null);
                 } else {
                     const polygon = turf.buffer(simplified, LAKE_MATCH_BUFFER_METERS / 1000, { units: "kilometers" });
-                    const inside = turf.buffer(simplified, SHORE_TOLERANCE_METERS / 1000, { units: "kilometers" });
-                    preparedLakeCache.set(lakeId, { polygon, inside, rawBoundary: turf.polygonToLine(simplified) });
+                    preparedLakeCache.set(lakeId, { polygon });
                 }
             }
             return preparedLakeCache.get(lakeId);
         }
 
-        function lineStaysInLake(coordA, coordB, lakeId) {
-            const prepared = preparedLake(lakeId);
-            if (!prepared) return false;
-            if (!turf.booleanPointInPolygon(coordA, prepared.polygon)) return false;
-            if (!turf.booleanPointInPolygon(coordB, prepared.polygon)) return false;
-            const line = turf.lineString([coordA, coordB]);
-            const crossings = turf.lineIntersect(line, prepared.rawBoundary).features;
-            const crossingsNearEnds = crossings.every((crossing) => {
-                const pt = crossing.geometry.coordinates;
-                const distA = turf.distance(pt, coordA, { units: "meters" });
-                const distB = turf.distance(pt, coordB, { units: "meters" });
-                return distA <= LAKE_MATCH_BUFFER_METERS || distB <= LAKE_MATCH_BUFFER_METERS;
-            });
-            if (!crossingsNearEnds) return false;
+        function nearestShore(lake, coord) {
+            let distance = Infinity, point;
+            const scale = Math.cos(coord[1] * Math.PI / 180);
+            for (const [a, b] of boundary(lake)) {
+                const dx = (b[0] - a[0]) * scale, dy = b[1] - a[1];
+                const t = Math.max(0, Math.min(1, ((coord[0] - a[0]) * scale * dx +
+                    (coord[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+                const candidate = [a[0] + t * (b[0] - a[0]), a[1] + t * dy];
+                const d = ((coord[0] - candidate[0]) * scale) ** 2 + (coord[1] - candidate[1]) ** 2;
+                if (d < distance) {
+                    distance = d;
+                    point = candidate;
+                }
+            }
+            return {point, distance: greatCircleMeters(coord, point)};
+        }
 
-            // Shore-to-shore chords across a peninsula or island cross the outline
-            // only at their own endpoints, so the check above passes them. Require
-            // the middle of every stretch away from the endpoints to be in the lake.
-            const total = turf.distance(coordA, coordB, { units: "meters" });
-            const breaks = [
-                0,
-                ...crossings
-                    .map((c) => turf.distance(coordA, c.geometry.coordinates, { units: "meters" }))
-                    .sort((a, b) => a - b),
-                total,
-            ];
-            for (let i = 0; i < breaks.length - 1; i++) {
-                const start = breaks[i];
-                const end = breaks[i + 1];
-                if (end - start < MIN_STRETCH_METERS) continue;
-                if (end <= LAKE_MATCH_BUFFER_METERS) continue;
-                if (start >= total - LAKE_MATCH_BUFFER_METERS) continue;
-                const mid = turf.along(line, (start + end) / 2, { units: "meters" });
-                if (!turf.booleanPointInPolygon(mid, prepared.inside)) return false;
+        // Split a straight map segment at every shoreline intersection, including
+        // island rings and collinear vertices. Each open interval is entirely
+        // water or entirely land. The buffered lake is only for river discovery.
+        const boundaries = new WeakMap();
+        function boundary(lake) {
+            if (!boundaries.has(lake)) {
+                const sides = [];
+                const geometry = lake.geometry;
+                const rings = geometry.type === "Polygon" ? geometry.coordinates : geometry.coordinates.flat();
+                for (const ring of rings) {
+                    for (let i = 1; i < ring.length; i++) sides.push([ring[i - 1], ring[i]]);
+                }
+                boundaries.set(lake, sides);
+            }
+            return boundaries.get(lake);
+        }
+
+        function lineStaysInLake(a, b, lakeId) {
+            return waterSegment(a, b, lakesById.get(lakeId));
+        }
+
+        function waterSegment(a, b, lake) {
+            if (!lake) return false;
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            if (!dx && !dy) return turf.booleanPointInPolygon(a, lake);
+            const cuts = [0, 1];
+            const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0]);
+            const minY = Math.min(a[1], b[1]), maxY = Math.max(a[1], b[1]);
+            for (const [p, q] of boundary(lake)) {
+                if (Math.max(p[0], q[0]) < minX || Math.min(p[0], q[0]) > maxX ||
+                    Math.max(p[1], q[1]) < minY || Math.min(p[1], q[1]) > maxY) continue;
+                const ex = q[0] - p[0], ey = q[1] - p[1];
+                const x = p[0] - a[0], y = p[1] - a[1];
+                // Include partial sides. A projected landing can be between
+                // vertices, and its midpoint may round just outside the ring.
+                const epsilon = 1e-12;
+                if (minX >= Math.min(p[0], q[0]) - epsilon && maxX <= Math.max(p[0], q[0]) + epsilon &&
+                    minY >= Math.min(p[1], q[1]) - epsilon && maxY <= Math.max(p[1], q[1]) + epsilon &&
+                    Math.max(Math.abs(x * ey - y * ex), Math.abs((x - dx) * ey - (y - dy) * ex)) <=
+                        epsilon * (Math.abs(ex) + Math.abs(ey))) return true;
+                const det = dx * ey - dy * ex;
+                if (!det) {
+                    if (x * dy === y * dx) {
+                        for (const v of [p, q]) {
+                            const t = dx ? (v[0] - a[0]) / dx : (v[1] - a[1]) / dy;
+                            if (t > 0 && t < 1) cuts.push(t);
+                        }
+                    }
+                    continue;
+                }
+                const t = (x * ey - y * ex) / det, u = (x * dy - y * dx) / det;
+                if (t > 0 && t < 1 && u >= -1e-10 && u <= 1 + 1e-10) cuts.push(t);
+            }
+            cuts.sort((x, y) => x - y);
+            const length = greatCircleMeters(a, b);
+            for (let i = 1; i < cuts.length; i++) {
+                const lo = cuts[i - 1], hi = cuts[i];
+                if (hi - lo < 1e-10) continue;
+                const t = (lo + hi) / 2;
+                if (turf.booleanPointInPolygon([a[0] + t * dx, a[1] + t * dy], lake)) continue;
+                // Allow rounding only at a wet/dry transition at an endpoint.
+                if (cuts.length > 2 && ((lo === 0 && hi * length <= LANDING_ROUNDING_METERS) ||
+                    (hi === 1 && (1 - lo) * length <= LANDING_ROUNDING_METERS))) continue;
+                return false;
             }
             return true;
         }
@@ -299,8 +354,21 @@
             }
         }
 
+        // Some lake outlines overlap separately mapped bays. If the first
+        // feature has no fixed routing nodes, prefer an overlapping feature
+        // with real access. Never join lake IDs based on names or proximity.
+        function clickLake(lakeId, coord) {
+            const hasAccess = id => (accessPointsByLake.get(id) || []).some(n => fixedLakeNodes.has(n));
+            if (!lakeId || hasAccess(lakeId)) return lakeId;
+            for (const [id, lake] of lakesById) {
+                if (hasAccess(id) && turf.booleanPointInPolygon(coord, lake)) return id;
+            }
+            return lakeId;
+        }
+
         function addNode(nodeId, lakeId, coord) {
             if (nodes.has(nodeId)) return;
+            if (nodeId === "start" || nodeId === "end") lakeId = clickLake(lakeId, coord);
             nodes.set(nodeId, { lakeId, coord, vector: sphereVector(coord) });
             adjacency.set(nodeId, []);
             if (!buildMode) wirePaddleEdges(nodeId, lakeId, coord);
@@ -327,67 +395,122 @@
                         continue;
                     }
                     const other = owners.get(side);
-                    const portal = {a, b, midpoint: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]};
-                    neighbors[index].push({other, portal});
-                    neighbors[other].push({other: index, portal});
+                    const c = ring[(i + 2) % 3];
+                    const [left, right] = turn(a, b, c) > 0 ? [b, a] : [a, b];
+                    neighbors[index].push({other, portal: [left, right]});
+                    neighbors[other].push({other: index, portal: [right, left]});
                 }
             });
-            const mesh = {triangles, neighbors};
+            const centers = triangles.map(t => turf.centroid(t).geometry.coordinates);
+            for (const [i, links] of neighbors.entries()) {
+                for (const link of links) link.distance = greatCircleMeters(centers[i], centers[link.other]);
+            }
+            const mesh = {triangles, neighbors, locations: new Map()};
+            // Long trips can touch dozens of large lakes. Bound browser memory.
+            if (lakeMeshes.size >= 12) lakeMeshes.delete(lakeMeshes.keys().next().value);
             lakeMeshes.set(key, mesh);
             return mesh;
         }
 
-        // A shortcut stays in the mesh if it crosses the intervening portals in
-        // order. Between crossings the segment lies inside one convex triangle.
-        function crossesPortals(path, portals, from, to) {
-            const [x, y] = path[from];
-            const dx = path[to][0] - x, dy = path[to][1] - y;
-            let prior = 0;
-            for (let i = from + 1; i < to; i++) {
-                const {a, b} = portals[i - 1];
-                const ex = b[0] - a[0], ey = b[1] - a[1];
-                const det = dx * ey - dy * ex;
-                if (!det) return false;
-                const ax = a[0] - x, ay = a[1] - y;
-                const along = (ax * ey - ay * ex) / det;
-                const across = (ax * dy - ay * dx) / det;
-                if (along < prior || along > 1 || across < 0 || across > 1) return false;
-                prior = along;
+        function turn(a, b, c) {
+            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        }
+
+        // Pull a taut path through the ordered triangle portals. Emit a corner
+        // only when the opposite side closes the visible wedge.
+        function funnel(start, portals, end) {
+            const path = [start];
+            let apex = start, left = start, right = start, li = 0, ri = 0;
+            const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+            portals.push([end, end]);
+            for (let i = 0; i < portals.length; i++) {
+                const [l, r] = portals[i];
+                if (turn(apex, right, r) >= 0) {
+                    if (same(apex, right) || turn(apex, left, r) < 0) {
+                        right = r;
+                        ri = i;
+                    } else {
+                        if (!same(apex, left)) path.push(left);
+                        apex = right = left;
+                        i = ri = li;
+                        continue;
+                    }
+                }
+                if (turn(apex, left, l) <= 0) {
+                    if (same(apex, left) || turn(apex, right, l) > 0) {
+                        left = l;
+                        li = i;
+                    } else {
+                        if (!same(apex, right)) path.push(right);
+                        apex = left = right;
+                        i = li = ri;
+                    }
+                }
             }
-            return true;
+            if (!same(apex, end) || path.length === 1) path.push(end);
+            return path;
+        }
+
+        // A rounded landing may lie just outside the last triangle. Locate it
+        // on its own polygon part only, without changing the stored GUID or pin.
+        function locate(mesh, coord) {
+            const key = coord.join(",");
+            if (mesh.locations.has(key)) return mesh.locations.get(key);
+            let index = mesh.triangles.findIndex(t => turf.booleanPointInPolygon(coord, t));
+            if (index < 0) {
+                let best = LANDING_ROUNDING_METERS;
+                mesh.triangles.forEach((triangle, i) => {
+                    const ring = triangle.geometry.coordinates[0];
+                    for (let j = 0; j < 3; j++) {
+                        const a = ring[j], b = ring[j + 1];
+                        const dx = b[0] - a[0], dy = b[1] - a[1];
+                        const t = Math.max(0, Math.min(1, ((coord[0] - a[0]) * dx +
+                            (coord[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+                        const distance = greatCircleMeters(coord, [a[0] + t * dx, a[1] + t * dy]);
+                        if (distance <= best) {
+                            best = distance;
+                            index = i;
+                        }
+                    }
+                });
+            }
+            mesh.locations.set(key, index);
+            return index;
         }
 
         function attachThroughLake(nodeId, node, targets) {
             const geometry = lakesById.get(node.lakeId).geometry;
             const parts = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-            const part = parts.findIndex(rings => turf.booleanPointInPolygon(node.coord, turf.polygon(rings)));
-            if (part < 0) return false;
-            const polygon = turf.polygon(parts[part]);
-            const mesh = navigationMesh(node.lakeId + ":" + part, polygon);
-            const locate = coord => mesh.triangles.findIndex(t => turf.booleanPointInPolygon(coord, t));
-            const source = locate(node.coord);
-            if (source < 0) return false;
+            let mesh, source;
+            for (let i = 0; i < parts.length; i++) {
+                mesh = navigationMesh(node.lakeId + ":" + i, turf.polygon(parts[i]));
+                source = locate(mesh, node.coord);
+                if (source >= 0) break;
+            }
+            if (source == null || source < 0) return;
 
+            // Triangle counts bias routes toward sparsely mapped shorelines.
+            // Compare the physical distances around islands instead.
             const previous = new Map([[source, null]]);
-            const queue = [source];
-            for (let i = 0; i < queue.length; i++) {
-                const here = queue[i];
-                for (const {other, portal} of mesh.neighbors[here]) {
-                    if (previous.has(other)) continue;
+            const distances = new Map([[source, 0]]);
+            const queue = new MinPriorityQueue();
+            queue.push(0, 0, source);
+            while (queue.length) {
+                const {node: here, cost} = queue.pop();
+                if (cost !== distances.get(here)) continue;
+                for (const {other, portal, distance} of mesh.neighbors[here]) {
+                    const next = cost + distance;
+                    if (next >= (distances.get(other) ?? Infinity)) continue;
                     previous.set(other, {here, portal});
-                    queue.push(other);
+                    distances.set(other, next);
+                    queue.push(next, next, other);
                 }
             }
-            // Consider the closest landings first. A landing directly across a
-            // peninsula can have a longer water path than a more distant landing.
-            const candidates = targets.map(id => ({
-                id, coord: nodes.get(id).coord,
-                lowerBound: turf.distance(node.coord, nodes.get(id).coord, {units: "meters"}),
-            })).sort((a, b) => a.lowerBound - b.lowerBound);
-            let best = null;
-            for (const {id, coord, lowerBound} of candidates) {
-                if (best && lowerBound >= best.length) break;
-                const dest = locate(coord);
+            // Let the route search choose the exit. The closest landing can
+            // require doubling back across this lake to reach the next one.
+            for (const id of targets) {
+                const coord = nodes.get(id).coord;
+                const dest = locate(mesh, coord);
                 if (!previous.has(dest)) continue;
                 const portals = [];
                 for (let at = dest; at !== source;) {
@@ -396,34 +519,51 @@
                     at = here;
                 }
                 portals.reverse();
-                const path = [node.coord, ...portals.map(p => p.midpoint), coord];
-                const smooth = [path[0]];
-                for (let i = 0; i < path.length - 1;) {
-                    let j = i + 1;
-                    while (j + 1 < path.length && crossesPortals(path, portals, i, j + 1)) j++;
-                    smooth.push(path[j]);
-                    i = j;
-                }
-                const line = turf.lineString(smooth);
-                const length = turf.length(line, {units: "meters"});
-                if (!best || length < best.length) best = {id, length, geometry: line.geometry};
+                const path = funnel(node.coord, portals, coord);
+                if (!path.every((p, i) => !i || lineStaysInLake(path[i - 1], p, node.lakeId))) continue;
+                const line = turf.lineString(path);
+                if (path.length >= 4 && turf.kinks(line).features.length) continue;
+                checkedPaddles.add(line.geometry);
+                addEdge(nodeId, id, turf.length(line, {units: "meters"}), "paddle", line.geometry);
             }
-            if (!best) return false;
-            addEdge(nodeId, best.id, best.length, "paddle", best.geometry);
-            return true;
+        }
+
+        const checkedPaddles = new WeakSet();
+        function checkPaddles(route) {
+            let changed = false;
+            for (const [i, edge] of route.edges.entries()) {
+                if (edge.kind !== "paddle" || checkedPaddles.has(edge.geometry)) continue;
+                const a = route.path[i], b = edge.to, node = nodes.get(a);
+                let lake = lakesById.get(node.lakeId);
+                const other = nodes.get(b).lakeId;
+                if (!lake || !lakesById.has(other)) continue;
+                // A mapped channel can span two adjoining lake GUIDs.
+                if (other !== node.lakeId) {
+                    lake = turf.multiPolygon([lake, lakesById.get(other)].flatMap(({geometry: g}) =>
+                        g.type === "Polygon" ? [g.coordinates] : g.coordinates));
+                }
+                checkedPaddles.add(edge.geometry);
+                const path = edge.geometry.coordinates;
+                if (path.every((p, j) => !j || waterSegment(path[j - 1], p, lake)) &&
+                    (path.length < 4 || !turf.kinks(edge.geometry).features.length)) continue;
+                for (const id of [a, b]) {
+                    adjacency.set(id, adjacency.get(id).filter(e => e.geometry !== edge.geometry));
+                }
+                if (other === node.lakeId) attachThroughLake(a, node, [b]);
+                changed = true;
+            }
+            return changed;
         }
 
         function ensurePaddleAttachment(nodeId) {
             const node = nodes.get(nodeId);
             if (!node || !node.lakeId || !lakesById.has(node.lakeId)) return;
             const edges = adjacency.get(nodeId) || [];
-            if (edges.some(edge => fixedLakeNodes.has(edge.to))) return;
-            const targets = (accessPointsByLake.get(node.lakeId) || []).filter(id => fixedLakeNodes.has(id));
-            if (targets.length && attachThroughLake(nodeId, node, targets)) return;
-            if (!edges.length) {
-                buildLakeVertexGraph(node.lakeId);
-                wirePaddleEdges(nodeId, node.lakeId, node.coord);
-            }
+            const linked = new Set(edges.map(edge => edge.to));
+            const targets = (accessPointsByLake.get(node.lakeId) || []).filter(id =>
+                id !== nodeId && !linked.has(id) && (fixedLakeNodes.has(id) || id === "start" || id === "end"));
+            if (targets.length) attachThroughLake(nodeId, node, targets);
+            if (!edges.length) buildLakeVertexGraph(node.lakeId);
         }
 
         function attachPortageLanding(role, feature, clickCoord) {
@@ -530,6 +670,7 @@
         }
 
         function wireRiverSnapEdges(nodeId, lakeId, coord) {
+            lakeId = nodes.get(nodeId)?.lakeId ?? lakeId;
             if (!lakesById.get(lakeId) || routableRivers.length === 0) return;
             const prepared = preparedLake(lakeId);
             if (!prepared) return;
@@ -590,7 +731,8 @@
 
         return {
             lakesById, nodes, adjacency, accessPointsByLake, vertexGraphBuilt, fixedLakeNodes,
-            simplifiedLake, preparedLake, lineStaysInLake, lakeBoundaryPoints,
+            nearestShore, contains: turf.booleanPointInPolygon,
+            simplifiedLake, preparedLake, lineStaysInLake, lakeBoundaryPoints, checkPaddles,
             buildLakeVertexGraph, wirePaddleEdges, ensurePaddleAttachment, attachPortageLanding,
             addNode, removeNode, addEdge,
             wireRiverSnapEdges, clearRiverSnapEdges, edgeCrossesBurn,
@@ -626,7 +768,52 @@
             if (!engine.accessPointsByLake.has(lakeId)) engine.accessPointsByLake.set(lakeId, []);
             engine.accessPointsByLake.get(lakeId).push(id);
         }
-        for (const [a, b, weight, kind, geometry, crossesBurn] of data.edges) {
+        // Some saved paddles include the short walk from a landing to the
+        // shoreline. Preserve the actual landing and show that gap as approach.
+        const shoreline = new Map();
+        function waterNode(id) {
+            if (shoreline.has(id)) return shoreline.get(id);
+            const {coord, lakeId} = engine.nodes.get(id);
+            const lake = engine.lakesById.get(lakeId);
+            shoreline.set(id, id);
+            if (!lake || engine.contains(coord, lake)) return id;
+            const {point, distance} = engine.nearestShore(lake, coord);
+            if (distance > LAKE_MATCH_BUFFER_METERS) return id;
+            if (distance <= LANDING_ROUNDING_METERS) {
+                const node = engine.nodes.get(id);
+                node.coord = point;
+                node.vector = sphereVector(point);
+                return id;
+            }
+            const shore = id + ":landing-shore";
+            engine.nodes.set(shore, {lakeId, coord: point, vector: sphereVector(point)});
+            engine.adjacency.set(shore, []);
+            engine.accessPointsByLake.get(lakeId).push(shore);
+            engine.fixedLakeNodes.add(shore);
+            engine.addEdge(id, shore, distance, "approach", {type: "LineString", coordinates: [coord, point]});
+            shoreline.set(id, shore);
+            return shore;
+        }
+        for (let [a, b, weight, kind, geometry, crossesBurn] of data.edges) {
+            // Review connectors with an unmapped shore cannot be certified as water.
+            if (kind === "paddle" && (!engine.nodes.get(a).lakeId || !engine.nodes.get(b).lakeId)) {
+                kind = "approach";
+                crossesBurn = undefined;
+            }
+            if (kind === "paddle" && engine.nodes.get(a).lakeId === engine.nodes.get(b).lakeId) {
+                const left = waterNode(a), right = waterNode(b);
+                if (left !== a || right !== b || (geometry && (
+                    geometry.coordinates[0].join() !== engine.nodes.get(left).coord.join() ||
+                    geometry.coordinates.at(-1).join() !== engine.nodes.get(right).coord.join()))) {
+                    const start = engine.nodes.get(left).coord, end = engine.nodes.get(right).coord;
+                    const middle = geometry ? geometry.coordinates.slice(1, -1) : [];
+                    const coords = [start, ...middle, end];
+                    geometry = {type: "LineString", coordinates: coords};
+                    weight = coords.reduce((sum, c, i) => i ? sum + greatCircleMeters(coords[i - 1], c) : 0, 0);
+                    a = left;
+                    b = right;
+                }
+            }
             // pass the stored crossesBurn through - addEdge skips recomputing
             // it when a value is already provided (see addEdge above).
             const resolvedGeometry = geometry || {
@@ -636,7 +823,7 @@
             engine.addEdge(a, b, weight, kind, resolvedGeometry, crossesBurn);
         }
         for (const [id, lakeId] of data.nodes) {
-            if (lakeId && !id.startsWith("vertex:") && engine.adjacency.get(id).length) {
+            if (lakeId && (!shoreline.has(id) || shoreline.get(id) === id) && !id.startsWith("vertex:") && engine.adjacency.get(id).length) {
                 engine.fixedLakeNodes.add(id);
             }
         }

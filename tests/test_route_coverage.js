@@ -5,7 +5,9 @@ const Graph = require("../Templates/graph_engine");
 
 const read = name => JSON.parse(fs.readFileSync(`maps/bwca_graph_map_${name}.json`, "utf8"));
 const empty = {type: "FeatureCollection", features: []};
-const engine = Graph.createGraphEngine(turf, empty, empty, empty);
+const lakes = turf.featureCollection(read("lakes").shards.flatMap(file =>
+    JSON.parse(fs.readFileSync("maps/" + file, "utf8")).features));
+const engine = Graph.createGraphEngine(turf, lakes, empty, empty);
 const graph = read("paddle_edges");
 Graph.loadPrecomputed(engine, graph);
 const options = {algorithm: "astar", geographicFloor: true};
