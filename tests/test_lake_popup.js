@@ -7,6 +7,13 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
   let count = 0;
   const context = vm.createContext({fetch: async url => { count++; return {ok:true,json: async () => ({unique_guid:'{A}'})}; }});
   vm.runInContext(source, context);
+  assert.equal(context.travelTimeLabel(59.9), "1 hr 0 min");
+  assert.equal(context.travelTimeLabel(126.4), "2 hr 6 min");
+  assert.equal(context.travelTimeLabel(0.1), "< 1 min");
+  assert.match(context.lakeAreaHTML(640), /640 acres<br>1.00 sq mi/);
+  assert.match(context.lakeAreaHTML(0.5), /&lt; 0.001 sq mi/);
+  assert.equal(context.lakeAreaHTML(null), "Area: N/A");
+  assert.match(context.lakeBundleHTML(null, {acres:320}), /0.50 sq mi/);
   const tooltip = context.portageTooltip;
   assert.equal(tooltip({name: 'Portage 876', length_rods: 377.4}), 'Portage 876 · 377.4 rods');
   assert.equal(tooltip({portage_number: 886, length_rods: 268}), 'Portage 886 · 268 rods');

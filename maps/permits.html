@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BWCA permits · Find your lake</title>
+<link rel="stylesheet" href="northwoods.css">
+<link rel="stylesheet" href="photo-heading.css">
+<script src="permits.js" defer></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding:0 18px 44px}
+nav,nav div{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;font-weight:650}
+.brand,.eyebrow{font-weight:800;text-transform:uppercase;letter-spacing:.14em;font-size:12px}
+a{color:#145e55}
+h2{font:30px/1.15 Georgia,serif;margin:0 0 12px}
+p{margin:8px 0 16px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fields,.result,footer{padding:24px}
+.fields:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{font-weight:650;min-width:0}
+.wide{grid-column:1/-1}
+select,input{display:block;min-width:0;width:100%;border:1px solid #8daea5;border-radius:8px;background:white;color:inherit;font:normal 16px system-ui;padding:11px 8px;margin-top:6px}
+.result{background:#e2f0eb}
+.button{display:inline-block;border-radius:9px;padding:12px 16px;background:#0b493f;color:white;text-decoration:none;font-weight:700}
+.button:hover{background:#176759}
+small,footer{color:#405e59;font-size:14px}
+small{display:block;margin-top:10px}
+@media(max-width:620px){.fields:not([hidden]){grid-template-columns:100%}.fields,.result,footer{padding:18px}nav div{gap:12px}}
+</style>
+</head>
+<body><main>
+<nav aria-label="Site"><a class="brand" href="index.html">BWCA · Trip Explorer</a>
+<div><a href="bwca_graph_map.html">Plan a route</a><a href="first_trip.html">First trip</a></div></nav>
+<header class="photo-heading">
+ <p class="eyebrow">Boundary Waters · Entry planning</p>
+ <h1>Check permit availability.</h1>
+ <img src="twilight-bay.webp" alt="">
+</header>
+<section class="panel" aria-label="Permit finder">
+ <div class="fields" hidden>
+  <label>Trip type
+   <select id="trip">
+    <option value="paddle">Overnight paddle</option>
+    <option value="day">Day trip without a motor</option>
+    <option value="motor">Day use motor</option>
+    <option value="overnightMotor">Overnight motor</option>
+    <option value="hike">Overnight hiking</option>
+   </select>
+  </label>
+  <label>Entry date<input type="date" id="date"></label>
+  <label class="wide" id="entry-label" hidden>Mapped entry point
+   <select id="entry"></select>
+  </label>
+ </div>
+ <div class="result">
+  <div aria-live="polite">
+   <h2 id="title">BWCA permits</h2>
+   <p id="advice">Check opening dates, entry points and current availability on Recreation.gov.</p>
+   <p id="selection"></p>
+  </div>
+  <a class="button" id="calendar" href="https://www.recreation.gov/permits/233396" target="_blank" rel="noopener">Open Recreation.gov ↗</a>
+  <small id="note">Live permit counts and reservations are on Recreation.gov.</small>
+ </div>
+</section>
+<footer>
+ <p>May 1 through September 30 is quota season. Nonmotorized day trips use self-issued permits year-round. Check current restrictions before leaving.</p>
+ <p>The entry list uses the map’s 2026 Forest Service data. A listed entry does not guarantee availability or permission to use a motor. Verify your exact permit type, date and entry point on the <a href="https://www.recreation.gov/permits/233396">official BWCA permit page</a>.</p>
+ <p>Comparing dates? <a href="https://www.paddleplanner.com/tools/permits.aspx" rel="noopener" target="_blank">Browse Paddle Planner’s permit calendar</a> and confirm openings on Recreation.gov.</p>
+ <a href="first_trip.html#packing">Open the packing checklist →</a>
+</footer>
+</main></body>
+</html>

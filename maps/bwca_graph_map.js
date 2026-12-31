@@ -24,7 +24,25 @@ function fetchLakeBundle(unique_guid) {
     }
     return lakeBundlePromises.get(unique_guid);
 }
-function lakeBundleHTML(bundle) {
+function travelTimeLabel(estimatedMinutes) {
+    const total = Math.round(estimatedMinutes);
+    if (estimatedMinutes > 0 && !total) return "< 1 min";
+    const hours = Math.floor(total / 60);
+    return hours ? `${hours} hr ${total % 60} min` : `${total} min`;
+}
+
+function lakeAreaHTML(acres) {
+    if (acres == null || String(acres).trim() === "" || !Number.isFinite(Number(acres)) || acres < 0) return "Area: N/A";
+    const area = Number(acres);
+    const miles = area / 640;
+    const label = miles > 0 && miles < 0.001 ? "&lt; 0.001" : miles.toFixed(miles < 0.1 ? 3 : 2);
+    return `Area: ${Number(area.toFixed(2)).toLocaleString("en-US")} acres<br>${label} sq mi`;
+}
+
+function lakeBundleHTML(bundle, mappedLake) {
+    if (!bundle && mappedLake) {
+        return `<h2>${escapeHTML(mappedLake.name || "Unnamed lake")}</h2>${lakeAreaHTML(mappedLake.acres)}<p>No detailed survey data available.</p>`;
+    }
     if (!bundle) return "No lake data is available for this polygon.";
     const info = bundle.lake_info || {};
     const lengths = bundle.fish_lengths;
@@ -46,7 +64,7 @@ function lakeBundleHTML(bundle) {
     }).join("");
     const latestClarity = clarity ? Object.entries(clarity).map(([k,v]) => `${escapeHTML(k)}: ${escapeHTML(v)}`).join(", ") : "N/A";
     return `<div><h2>${escapeHTML(bundle.name)}</h2>
-      DOW: ${escapeHTML(bundle.dowlknum)}<br>Area: ${escapeHTML(info.areaAcres ?? bundle.project.area_acres)} acres<br>
+      DOW: ${escapeHTML(bundle.dowlknum)}<br>${lakeAreaHTML(info.areaAcres ?? bundle.project?.area_acres ?? mappedLake?.acres)}<br>
       Maximum depth: ${escapeHTML(info.maxDepthFeet)} ft<br>Latest clarity: ${latestClarity}<br>
       Detailed surveys: ${escapeHTML(bundle.surveys.length)}; inventory surveys: ${escapeHTML(bundle.survey_inventory.length)}<br>
       MPCA assessments: ${escapeHTML(bundle.assessments.length)}${bundle.incomplete ? " (source collection incomplete)" : ""}<br>
@@ -136,7 +154,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         showInfo(`<h2>${name}</h2><p>Loading lake details…</p>`);
         try {
             const bundle = await fetchLakeBundle(guid);
-            if (request === selectionRequest) showInfo(lakeBundleHTML(bundle));
+            if (request === selectionRequest) showInfo(lakeBundleHTML(bundle, layer.feature.properties));
         } catch (error) {
             if (request === selectionRequest) showInfo(`<h2>${name}</h2><p>Could not load lake data. Select this lake again to retry.</p>`);
         }
@@ -319,7 +337,8 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                 `${escapeHTML(p.name || "(unnamed)")}<br>` +
                 `<span style="font-size:11px; color:#555;">` +
                 `Official Forest Service point: ${lat}, ${lon}<br>` +
-                `Routing attachment: ${routingNote}</span>${locationNote}`
+                `Routing attachment: ${routingNote}</span>${locationNote}<br>` +
+                `<a href="permits.html?entry=${encodeURIComponent(p.code)}">Check permits →</a>`
             );
         }
     }).addTo(map);
@@ -463,6 +482,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     const entryAnchorNodes = new Set();
 
     function setStatus(text) {
+        document.getElementById("route-summary").hidden = true;
         document.getElementById("route-status-text").textContent = text;
     }
 
@@ -541,9 +561,6 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const approachKm = segments
             .filter((s) => s.kind === "approach")
             .reduce((sum, s) => sum + s.routeDistance, 0) / 1000;
-        const hours = Math.floor(result.estimatedMinutes / 60);
-        const minutes = Math.round(result.estimatedMinutes % 60);
-        const timeText = hours ? `${hours} hr ${minutes} min` : `${minutes} min`;
 
         const reviewNumbers = new Set();
         for (const id of result.path) {
@@ -556,22 +573,41 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const streamNote = segments.some(edge => edge.perennial)
             ? " Includes unverified perennial streams (dashed). Check passability and portages before travel." : "";
         const algorithmName = algorithm === "astar" ? "A*" : "Dijkstra";
-        setStatus(
-            `${algorithmName} route: ${(result.distance / 1000).toFixed(2)} km total ` +
-            `(${rods.toFixed(0)} rods of portaging, ${paddleKm.toFixed(2)} km paddling, ` +
-            `${riverKm.toFixed(2)} km river` +
-            `${approachKm ? `, ${approachKm.toFixed(2)} km approximate approach` : ""}); ` +
-            `estimated travel time ${timeText}. ` +
-            `Searched ${result.expanded.toLocaleString()} graph nodes in ${elapsedMs.toFixed(1)} ms.${streamNote}${reviewNote}${segments.some((edge, i) => edge.kind === "approach" && (result.path[i].includes(":estimate") || edge.to.includes(":estimate"))) ? " This route includes an unverified connection. Check landing access and water conditions." : ""}`
-        );
+        const estimated = segments.some((edge, i) => edge.kind === "approach" &&
+            (result.path[i].includes(":estimate") || edge.to.includes(":estimate")));
+        const estimateNote = estimated ? " This route includes an unverified connection. Check landing access and water conditions." : "";
+        document.getElementById("route-time").textContent = travelTimeLabel(result.estimatedMinutes);
+        document.getElementById("route-length").textContent = `${(result.distance / 1000).toFixed(2)} km`;
+        document.getElementById("route-breakdown").textContent = [
+            rods > 0 && `${rods.toFixed(0)} rods of portaging`,
+            paddleKm > 0 && `${paddleKm.toFixed(2)} km paddling`,
+            riverKm > 0 && `${riverKm.toFixed(2)} km river`,
+            approachKm > 0 && `${approachKm.toFixed(2)} km approximate approach`,
+        ].filter(Boolean).join(" · ");
+        document.getElementById("route-search").textContent =
+            `${algorithmName} searched ${result.expanded.toLocaleString()} graph nodes in ${elapsedMs.toFixed(1)} ms.`;
+        document.getElementById("route-status-text").textContent = (streamNote + reviewNote + estimateNote).trim();
+        const summary = document.getElementById("route-summary");
+        summary.hidden = false;
+        // Settings may be below the fold on a phone.
+        summary.parentElement.scrollIntoView({block: "nearest"});
     }
 
     function makeRouteControls() {
         const div = L.DomUtil.create("div", "legend");
         div.style.minWidth = "220px";
         div.innerHTML = `
-            <b>Route finder</b><br>
-            <span id="route-status-text">Click a point on a lake to start a route.</span>
+            <div aria-live="polite" aria-atomic="true">
+                <div id="route-summary" hidden>
+                    <div class="route-totals">
+                        Estimated travel time<strong id="route-time"></strong>
+                        Total distance<strong id="route-length"></strong>
+                    </div>
+                    <div id="route-breakdown"></div>
+                </div>
+                <div id="route-status-text">Click a point on a lake to start a route.</div>
+            </div>
+            <details class="search-details"><summary>Search statistics</summary><span id="route-search"></span></details>
             <div style="margin-top:8px; padding-top:8px; border-top:1px solid #e5e7eb;">
                 <label for="route-algorithm" style="display:block; margin-bottom:4px;">Routing algorithm</label>
                 <select id="route-algorithm" style="width:100%; margin-bottom:8px; padding:5px; border:1px solid #d1d5db; border-radius:4px; background:white;">
