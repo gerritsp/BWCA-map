@@ -39,6 +39,17 @@ h1{font:normal clamp(50px,6.5vw,94px)/1 Georgia,serif;letter-spacing:-.045em;mar
 .grid strong:after{content:"→";font:20px system-ui;color:#23767b}
 .grid span,footer{color:var(--muted)}
 .notice{padding:18px;background:#fff5dc;border-left:4px solid #c68732;color:#58411c;font-size:14px}
+.gallery{margin:36px 0 0}
+.gallery h2{font:normal clamp(28px,4vw,38px)/1.15 Georgia,serif;margin:0 0 16px}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.photos img{display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover;border-radius:12px}
+.photos img:first-child{object-position:center 63%}
+.photos img:last-child{object-position:center 31%}
+@media(max-width:650px){
+ .photos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .photos img{aspect-ratio:3/4}
+ .photos img:first-child{grid-column:1/-1;aspect-ratio:2/1}
+}
 footer{margin-top:24px;font-size:13px}
 @media(max-width:850px){
  .facts strong{display:block;margin:0}
@@ -82,6 +93,14 @@ footer{margin-top:24px;font-size:13px}
  <a href="bwca_graph_map.html"><strong>On the map</strong><span>Explore paddle distances, portage lengths, and possible routes between lakes.</span></a>
 </section>
 <div class="notice"><strong>Public beta.</strong> Some entry connections and river routes still need review. Verify permits, closures, water levels, and portages with current official sources. <a href="limitations.html">See known limitations</a>.</div>
+<section class="gallery" aria-labelledby="gallery-title">
+ <h2 id="gallery-title">A day on the water</h2>
+ <div class="photos">
+  <img src="summer-shore.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Blue sky and a pine shoreline reflected in rippling water">
+  <img src="twilight-bay.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Golden clouds reflected in a quiet bay beside a rocky shore">
+  <img src="mirror-pines.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Pink sunset clouds mirrored beneath a ridge of evergreens">
+ </div>
+</section>
 <footer>© 2026 Peter Gerrits and contributors · <a href="legal.html">Data sources, copyright &amp; terms</a><br>Planning aid only—not for navigation.</footer>
 </main></body>
 </html>
