@@ -34,6 +34,14 @@ land routes receive a preference penalty instead of becoming impossible. A* is
 the default goal-directed option, and its result reports distance, estimated
 time, graph nodes searched and browser time.
 
+The interactive planner adds perennial streams from the river layer at load
+time. By default it tries those extra reaches only when the base route fails.
+Select **Include in every search** to compare both networks, or **Exclude** to
+omit those reaches. Dashed stream routes are unverified. The lake search
+access index still describes the precomputed network. The routing coverage
+test checks each landing with its own carry temporarily disabled and reports
+the specific sides still missing onward access.
+
 The checked-in `maps/` directory is the static website artifact. Its root page
 links to the map, lake search, current coverage, known limitations, and legal
 notices. See `deploy/README.md` for a hardened Caddy deployment example.

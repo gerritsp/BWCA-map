@@ -7,6 +7,15 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
   let count = 0;
   const context = vm.createContext({fetch: async url => { count++; return {ok:true,json: async () => ({unique_guid:'{A}'})}; }});
   vm.runInContext(source, context);
+  const tooltip = context.portageTooltip;
+  assert.equal(tooltip({name: 'Portage 876', length_rods: 377.4}), 'Portage 876 · 377.4 rods');
+  assert.equal(tooltip({portage_number: 886, length_rods: 268}), 'Portage 886 · 268 rods');
+  assert.equal(tooltip({name: '<test>', length_rods: 1}), '&lt;test&gt; · 1 rod');
+  assert.equal(tooltip({}), 'Unnamed portage · Rods unavailable');
+  const portages = JSON.parse(fs.readFileSync('maps/bwca_graph_map_portages.json', 'utf8'));
+  for (const {properties} of portages.features) {
+    assert.match(tooltip(properties), / · \d+(?:\.\d)? rods?$/);
+  }
   await vm.runInContext('Promise.all([fetchLakeBundle("{A}"), fetchLakeBundle("{A}")])', context);
   assert.equal(count, 1);
   let bad = true;

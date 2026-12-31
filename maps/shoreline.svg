@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#79afba"/><stop offset=".6" stop-color="#ffe3ac"/><stop offset="1" stop-color="#e59668"/>
+  </linearGradient>
+  <linearGradient id="water" x2="0" y2="1">
+   <stop stop-color="#a6ccbc"/><stop offset="1" stop-color="#326e7a"/>
+  </linearGradient>
+  <path id="pine" d="M0 0l-6 22 3-2-8 18 6-3-11 20 9-4-14 23 10-5-13 22 22-7v16h4V84l21 6-14-22 11 5L7 50l8 5L5 34l6 4-8-19 3 3Z"/>
+  <g id="grove">
+   <use xlink:href="#pine" transform="translate(0 28) scale(.72)"/>
+   <use xlink:href="#pine" transform="translate(19 5) scale(.95)"/>
+   <use xlink:href="#pine" transform="translate(42 41) scale(.59)"/>
+   <use xlink:href="#pine" transform="translate(59 18) scale(.82)"/>
+   <use xlink:href="#pine" transform="translate(85 35) scale(.65)"/>
+  </g>
+  <g id="island" fill="#174942">
+   <path d="M0 0Q45-12 102-10T230-23L405-20V0Z"/>
+   <use xlink:href="#grove" transform="translate(44 -55) scale(.48)"/>
+   <use xlink:href="#grove" transform="translate(99 -89) scale(.81)"/>
+   <use xlink:href="#grove" transform="translate(184 -119)"/>
+   <use xlink:href="#grove" transform="translate(292 -158) scale(1.4)"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H1440V375H0Z"/>
+ <circle cx="998" cy="231" r="67" fill="#fff3c6"/>
+ <path fill="#88a69a" d="M0 222Q260 210 450 264T828 296T1090 290T1440 218V361H0Z"/>
+ <path fill="#58877d" d="M0 284Q226 193 612 309T1100 320T1440 268V360H0Z"/>
+ <path fill="#346860" d="M0 260Q366 244 685 319T1264 320L1440 315V360H0Z"/>
+ <rect y="355" width="1440" height="245" fill="url(#water)"/>
+ <path stroke="#ffdda0" stroke-width="5" opacity=".83" d="M955 360h88m-112 8h95m-55 9h100m-125 10h80m-36 9h57m-101 9h63m-33 11h85m-143 13h87m-26 17h48m-107 14h80m-31 27h60"/>
+ <use xlink:href="#island" transform="translate(1090 374) scale(1.12)"/>
+ <use xlink:href="#island" transform="translate(1090 374) scale(1.12 -.8)" opacity=".45"/>
+ <use xlink:href="#island" transform="translate(885 397) scale(-2.3 1.65)"/>
+ <use xlink:href="#island" transform="translate(885 397) scale(-2.3 -.98)" opacity=".55"/>
+ <path stroke="#d0eee1" stroke-width="2" opacity=".5" d="M680 423h126m-200 32h209m-55 52h197m-180 33h92m250-103h106m-32-24h200m-245 98h191m-261 39h144m-280 21h144"/>
+ <g fill="#0a332f">
+  <use xlink:href="#grove" transform="translate(1314 46) scale(3.3 4.7)"/>
+  <use xlink:href="#pine" transform="translate(1440 -70) scale(5.8)"/>
+  <path d="M1440 464Q1300 471 1224 526T903 600H1440Z"/>
+ </g>
+</svg>

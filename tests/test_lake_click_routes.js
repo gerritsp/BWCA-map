@@ -10,7 +10,7 @@ const rivers = layer("rivers"), fires = layer("fires"), graph = layer("paddle_ed
 
 function run(startName, start, endName, end) {
     const engine = Graph.createGraphEngine(turf, lakes, rivers, fires);
-    Graph.loadPrecomputed(engine, graph);
+    Graph.loadPrecomputed(engine, graph, layer("portages"));
     for (const [role, name, coord] of [["start", startName, start], ["end", endName, end]]) {
         const lake = lakes.features.find(f => turf.booleanPointInPolygon(coord, f));
         assert.equal(lake?.properties.name, name);
