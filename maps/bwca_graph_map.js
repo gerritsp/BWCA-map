@@ -609,7 +609,6 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         }
         document.getElementById("explore-mode").setAttribute("aria-pressed", String(mode === "explore"));
         document.getElementById("route-mode").setAttribute("aria-pressed", String(mode === "route"));
-        document.getElementById("mode-title").textContent = mode === "route" ? "Plan a route." : "Explore the water.";
         lakeDetailsEnabled.closest("label").hidden = mode === "route";
         document.getElementById("lake-details").hidden = mode === "route";
         document.getElementById("route-controls").hidden = mode !== "route";
