@@ -14,6 +14,26 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
   assert.match(context.lakeAreaHTML(0.5), /&lt; 0.001 sq mi/);
   assert.equal(context.lakeAreaHTML(null), "Area: N/A");
   assert.match(context.lakeBundleHTML(null, {acres:320}), /0.50 sq mi/);
+  const reports = JSON.parse(fs.readFileSync("maps/campsite_reports.json", "utf8"));
+  const sites = JSON.parse(fs.readFileSync("maps/bwca_graph_map_campsites.json", "utf8")).features;
+  const siteIds = new Set(sites.map(site => site.properties.camp_id));
+  const entities = new Set();
+  for (const [id, match] of Object.entries(reports)) {
+    assert(siteIds.has(id), id);
+    assert(!entities.has(match[0]), id);
+    entities.add(match[0]);
+    const link = context.campsiteReportHTML(match);
+    assert(link.includes("maps.camp_info&amp;entityid=" + match[0]));
+    assert(link.includes("#" + match[1]));
+    assert(link.includes('rel="noopener noreferrer"'));
+  }
+  assert(entities.size > 0);
+  for (const invalid of [undefined, null, [-1, "1"], ['1" onclick="bad', "1"], [123, "<script>"]]) {
+    const fallback = context.campsiteReportHTML(invalid);
+    assert(fallback.includes("maps.camplookup"));
+    assert(!fallback.includes("maps.camp_info"));
+  }
+  console.log(entities.size, "campsite report links verified against mapped IDs");
   const tooltip = context.portageTooltip;
   assert.equal(tooltip({name: 'Portage 876', length_rods: 377.4}), 'Portage 876 · 377.4 rods');
   assert.equal(tooltip({portage_number: 886, length_rods: 268}), 'Portage 886 · 268 rods');

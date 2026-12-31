@@ -582,6 +582,11 @@ def render_map(graph, out_path="maps/bwca_graph_map.html"):
     out_path.write_text(html, encoding="utf-8")
     written[1].write_text(js, encoding="utf-8")
     written[2].write_text(ENGINE_TEMPLATE, encoding="utf-8")
+    reports = REPO_ROOT / "maps" / "campsite_reports.json"
+    if out_path.parent.resolve() != reports.parent.resolve():
+        destination = out_path.parent / reports.name
+        destination.write_bytes(reports.read_bytes())
+        written.append(destination)
 
     rendered_layers = {"lakes": lakes_geojson(graph)}
     written.extend(write_sharded_geojson(
