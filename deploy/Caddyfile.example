@@ -4,7 +4,7 @@ bwca.example.com {
     encode zstd gzip
 
     header {
-        Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-8nb5EuRC9yNabNOoEa6y4Wh6CBXUpJOtJQe0lWcnKPE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org https://basemap.nationalmap.gov; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Q6+YYIWg2/ymLNYLYNpquq/SoG87YtRaM2qvEjmCIpk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org https://basemap.nationalmap.gov; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
         Cross-Origin-Opener-Policy "same-origin"
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
         Referrer-Policy "strict-origin-when-cross-origin"

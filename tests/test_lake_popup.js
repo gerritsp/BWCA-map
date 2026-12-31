@@ -6,7 +6,14 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
 (async () => {
   let count = 0;
   const context = vm.createContext({fetch: async url => { count++; return {ok:true,json: async () => ({unique_guid:'{A}'})}; }});
+  vm.runInContext(fs.readFileSync('maps/lake_names.js', 'utf8'), context);
   vm.runInContext(source, context);
+  const guid = "{27A50AEB-EE78-4D3A-A4BE-B1D3DA289BAB}";
+  const original = JSON.parse(fs.readFileSync(`maps/fisheries/${guid}.json`, "utf8"));
+  assert.match(context.lakeBundleHTML(original), /<h2>Gerrits Lake<\/h2>/);
+  assert.equal(original.name, "Unnamed");
+  assert.equal(context.lakeDisplayName("{other}", "Unnamed"), "Unnamed");
+  assert.equal(context.lakeDisplayName(guid, "Official name"), "Official name");
   assert.equal(context.travelTimeLabel(59.9), "1 hr 0 min");
   assert.equal(context.travelTimeLabel(126.4), "2 hr 6 min");
   assert.equal(context.travelTimeLabel(0.1), "< 1 min");

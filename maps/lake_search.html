@@ -56,6 +56,7 @@ main{max-width:1180px;padding:24px}nav{display:flex;justify-content:space-betwee
 <p style="color:var(--mut);font-size:12px">Fish data: Minnesota DNR LakeFinder surveys. Counts and percentages describe survey catches, not total lake populations. Largest fish is the biggest sampled, not a guarantee. Planning aid only.</p>
 <footer class="site-legal">© 2026 Peter Gerrits and contributors · <a href="index.html">Home</a> · <a href="limitations.html">Coverage &amp; limitations</a> · <a href="legal.html">Data sources, copyright &amp; terms</a><br>Planning aid only—not for navigation.</footer>
 </main>
+<script src="lake_names.js"></script>
 <script>
 async function loadBundle(requestedGuid) {
   const response = await fetch(`fisheries/${encodeURIComponent(requestedGuid)}.json`);
@@ -183,7 +184,8 @@ $("sp").addEventListener("input",()=>{const enabled=!!$("sp").value;document.que
 $("ep").addEventListener("input",()=>{document.querySelectorAll(".trip-limit").forEach(el=>el.disabled=!$("ep").value);render();});
 $("reset").addEventListener("click",()=>{document.querySelectorAll("input").forEach(el=>el.value="");document.querySelectorAll("select").forEach(el=>el.selectedIndex=0);document.querySelectorAll(".trip-limit,.species-limit").forEach(el=>el.disabled=true);sortKey="n";sortDir=1;render();});
 Promise.all([fetch("lake_search_index.json").then(r=>r.json()),loadAccessIndex(),fetch("fisheries/species.json").then(r=>r.json())]).then(([d,a,s])=>{
-  data=d;access=a;speciesNames=s;entryByCode=new Map(a.entries.map(entry=>[entry.code,entry]));
+  data=d.map(row=>({...row,n:lakeDisplayName(row.g,row.n)}));
+  access=a;speciesNames=s;entryByCode=new Map(a.entries.map(entry=>[entry.code,entry]));
   a.entries.forEach(entry=>$("ep").add(new Option(entry.name,entry.code)));
   const codes=new Set();d.forEach(r=>Object.keys(r.sp||{}).forEach(c=>codes.add(c)));
   [...codes].sort((a,b)=>nm(a).localeCompare(nm(b))).forEach(c=>$("sp").add(new Option(`${nm(c)} (${c})`,c)));

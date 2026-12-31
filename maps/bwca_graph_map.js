@@ -50,7 +50,7 @@ function lakeAreaHTML(acres) {
 
 function lakeBundleHTML(bundle, mappedLake) {
     if (!bundle && mappedLake) {
-        return `<h2>${escapeHTML(mappedLake.name || "Unnamed lake")}</h2>${lakeAreaHTML(mappedLake.acres)}<p>No detailed survey data available.</p>`;
+        return `<h2>${escapeHTML(lakeDisplayName(mappedLake.unique_guid, mappedLake.name))}</h2>${lakeAreaHTML(mappedLake.acres)}<p>No detailed survey data available.</p>`;
     }
     if (!bundle) return "No lake data is available for this polygon.";
     const info = bundle.lake_info || {};
@@ -72,7 +72,9 @@ function lakeBundleHTML(bundle, mappedLake) {
         return `<li>${escapeHTML(code)}: max sampled ${escapeHTML(sampled.length ? Math.max(...sampled) : null)} in; ${catchText.join("; ") || "no catch-rate record"}</li>`;
     }).join("");
     const latestClarity = clarity ? Object.entries(clarity).map(([k,v]) => `${escapeHTML(k)}: ${escapeHTML(v)}`).join(", ") : "N/A";
-    return `<div><h2>${escapeHTML(bundle.name)}</h2>
+    const displayName = lakeDisplayName(bundle.unique_guid, bundle.name);
+    const note = displayName !== bundle.name && bundle.name ? `<small>Local nickname · Listed as ${escapeHTML(bundle.name)}</small><br>` : "";
+    return `<div><h2>${escapeHTML(displayName)}</h2>${note}
       DOW: ${escapeHTML(bundle.dowlknum)}<br>${lakeAreaHTML(info.areaAcres ?? bundle.project?.area_acres ?? mappedLake?.acres)}<br>
       Maximum depth: ${escapeHTML(info.maxDepthFeet)} ft<br>Latest clarity: ${latestClarity}<br>
       Detailed surveys: ${escapeHTML(bundle.surveys.length)}; inventory surveys: ${escapeHTML(bundle.survey_inventory.length)}<br>
@@ -159,7 +161,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         selectedLayer = layer;
         layer.setStyle({color: "#d48a29", weight: 3, fillOpacity: 0.3});
         const request = selectionRequest;
-        const name = escapeHTML(layer.feature.properties.name || "Unnamed lake");
+        const name = escapeHTML(lakeDisplayName(guid, layer.feature.properties.name));
         showInfo(`<h2>${name}</h2><p>Loading lake details…</p>`);
         try {
             const bundle = await fetchLakeBundle(guid);
@@ -178,7 +180,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         onEachFeature: function (feature, layer) {
             const p = feature.properties;
             lakeLayersByGuid.set(p.unique_guid, layer);
-            layer.bindTooltip(escapeHTML(p.name || "Unnamed lake"), {sticky: true});
+            layer.bindTooltip(escapeHTML(lakeDisplayName(p.unique_guid, p.name)), {sticky: true});
             layer.on("click", () => {
                 if (mode === "explore" && lakeDetailsEnabled.checked) {
                     openLakeData(layer, p.unique_guid);
