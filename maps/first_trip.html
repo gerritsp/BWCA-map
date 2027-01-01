@@ -35,7 +35,19 @@ button{background:#fff;color:#193b35;border:none;font:inherit;font-weight:650;pa
 #storage,footer{font-size:14px;color:#50695f}
 footer{border-top:1px solid #dbe3d8;padding-top:20px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}header{padding:30px 0 14px}main{padding:18px 14px}article,.kit{padding:16px}}
+#trip-photos{margin-top:40px}
+.trip-gallery{display:grid;grid-template-columns:3fr 3fr 5fr 3fr;grid-template-rows:repeat(2,minmax(0,1fr));aspect-ratio:3/1;gap:12px}
+.trip-gallery img{width:100%;height:100%;min-height:0;min-width:0;object-fit:cover;border-radius:12px}
+.trip-gallery .portrait{grid-row:1/3}
+.trip-gallery img:last-child{grid-column:4}
+@media(max-width:720px){
+ .trip-gallery{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;aspect-ratio:auto;gap:8px}
+ .trip-gallery img{height:auto;aspect-ratio:4/3}
+ .trip-gallery .portrait{grid-row:auto;aspect-ratio:3/4}
+ .trip-gallery img:last-child{grid-column:1/-1;aspect-ratio:4/3;object-position:center 75%}
+}
 @media print{
+ #trip-photos{display:none}
  nav,header .links,button,#storage,.tools .links{display:none}
  #packing{break-before:page;margin:0}
  body{background:white;font-size:10pt}
@@ -145,6 +157,16 @@ footer{border-top:1px solid #dbe3d8;padding-top:20px}
  <p>Plan how you’ll secure food, trash and scented items. Check current food storage orders and fire restrictions before you leave. Pack out all trash.</p>
  <div class="links"><a href="https://www.fs.usda.gov/sites/nfs/files/r09/superior/publication/USFS%20BWCAW%20Trip%20Planning%20Guide%202023.pdf">Forest Service planning guide (PDF)</a><a href="https://www.recreation.gov/permits/233396">Permits and current notices</a><a href="index.html">Home</a></div>
 </footer>
+<section id="trip-photos">
+ <h2>From the portage to camp</h2>
+ <div class="trip-gallery">
+  <img class="portrait" src="portage-trail.jpg" width="552" height="800" loading="lazy" decoding="async" alt="A canoe resting against boulders on a wooded portage trail">
+  <img class="portrait" src="canoe-shore.webp" width="600" height="800" loading="lazy" decoding="async" alt="A paddle leaning against an overturned canoe beside the lake">
+  <img src="rocky-camp.webp" width="800" height="600" loading="lazy" decoding="async" alt="Canoes on a rocky point overlooking still water">
+  <img src="lake-loons.webp" width="800" height="600" loading="lazy" decoding="async" alt="Two loons swimming across the lake">
+  <img class="portrait" src="campfire-dusk.webp" width="600" height="800" loading="lazy" decoding="async" alt="A campfire beneath a pink evening sky beside the lake">
+ </div>
+</section>
 </main>
 </body>
 </html>
