@@ -41,14 +41,17 @@ h1{font:normal clamp(50px,6.5vw,94px)/1 Georgia,serif;letter-spacing:-.045em;mar
 .notice{padding:18px;background:#fff5dc;border-left:4px solid #c68732;color:#58411c;font-size:14px}
 .gallery{margin:36px 0 0}
 .gallery h2{font:normal clamp(28px,4vw,38px)/1.15 Georgia,serif;margin:0 0 16px}
-.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.photos img{display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover;border-radius:12px}
-.photos img:first-child{object-position:center 63%}
-.photos img:last-child{object-position:center 31%}
+.photos{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.photos img{grid-column:span 4;display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover;border-radius:12px}
+.photos img:nth-child(-n+3){grid-column:span 3;aspect-ratio:3/4}
+.photos img:nth-child(2){grid-column:span 6;aspect-ratio:2/1;height:100%;min-height:0}
+.photos img:nth-child(4){object-position:center 63%}
+.photos img:nth-child(6){object-position:center 31%}
+.photos img:last-child{grid-column:1/-1;aspect-ratio:3/1;object-position:center 58%}
 @media(max-width:650px){
  .photos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .photos img{aspect-ratio:3/4}
- .photos img:first-child{grid-column:1/-1;aspect-ratio:2/1}
+ .photos img:nth-child(n){grid-column:span 1;aspect-ratio:3/4;height:auto}
+ .photos img:last-child{grid-column:1/-1;aspect-ratio:4/3}
 }
 footer{margin-top:24px;font-size:13px}
 @media(max-width:850px){
@@ -96,9 +99,13 @@ footer{margin-top:24px;font-size:13px}
 <section class="gallery" aria-labelledby="gallery-title">
  <h2 id="gallery-title">A day on the water</h2>
  <div class="photos">
+  <img src="tent-view.webp" width="600" height="800" loading="lazy" decoding="async" alt="A view of the lake through the open tent door at dawn">
+  <img src="pink-sky.webp" width="800" height="600" loading="lazy" decoding="async" alt="Pink clouds reflected in the still water beyond camp">
+  <img src="camp-paddles.webp" width="555" height="800" loading="lazy" decoding="async" alt="Wooden paddles and fishing rods leaning against a pine at camp">
   <img src="summer-shore.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Blue sky and a pine shoreline reflected in rippling water">
   <img src="twilight-bay.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Golden clouds reflected in a quiet bay beside a rocky shore">
   <img src="mirror-pines.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Pink sunset clouds mirrored beneath a ridge of evergreens">
+  <img src="last-light.webp" width="800" height="600" loading="lazy" decoding="async" alt="Last light over the trees and a rocky lakeshore">
  </div>
 </section>
 <footer>© 2026 Peter Gerrits and contributors · <a href="legal.html">Data sources, copyright &amp; terms</a><br>Planning aid only—not for navigation.</footer>
