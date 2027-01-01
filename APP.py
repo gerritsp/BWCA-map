@@ -583,10 +583,9 @@ def render_map(graph, out_path="maps/bwca_graph_map.html"):
     written[1].write_text(js, encoding="utf-8")
     written[2].write_text(ENGINE_TEMPLATE, encoding="utf-8")
     if out_path.parent.resolve() != (REPO_ROOT / "maps").resolve():
-        for asset in ("campsite_reports.json", "lake_names.js"):
-            destination = out_path.parent / asset
-            destination.write_bytes((REPO_ROOT / "maps" / asset).read_bytes())
-            written.append(destination)
+        destination = out_path.parent / "lake_names.js"
+        destination.write_bytes((REPO_ROOT / "maps" / destination.name).read_bytes())
+        written.append(destination)
 
     rendered_layers = {"lakes": lakes_geojson(graph)}
     written.extend(write_sharded_geojson(

@@ -3,15 +3,6 @@ const lakeBundlePromises = new Map();
 function escapeHTML(value) {
     return String(value ?? "N/A").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function campsiteReportHTML(match) {
-    const lookup = '<a href="https://bwca.com/index.cfm?fuseaction=maps.camplookup" target="_blank" rel="noopener noreferrer">Search BWCA.com campsites ↗</a>';
-    if (!Array.isArray(match) || !Number.isSafeInteger(match[0]) || match[0] <= 0 ||
-        !/^\d+$/.test(match[1])) return lookup;
-    const [entity, number] = match;
-    return `<a href="https://bwca.com/index.cfm?fuseaction=maps.camp_info&amp;entityid=${entity}" target="_blank" rel="noopener noreferrer">BWCA.com campsite #${escapeHTML(number)} · Details and reports ↗</a>
-        <br><small>Matched by location. Site numbers may differ.</small><br>${lookup}`;
-}
-
 function portageTooltip(p) {
     const name = p.name || (p.portage_number != null ? `Portage ${p.portage_number}` : "Unnamed portage");
     const rods = Number.isFinite(p.length_rods) ? Number(p.length_rods.toFixed(1)) : null;
@@ -280,37 +271,6 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
 
     // Keep portages selectable where they overlap streams and burn polygons.
     portagesLayer.bringToFront();
-    // Only Explore needs the local directory. A failed request must not block routing.
-    let reportsRequest;
-    async function showCampsite(feature) {
-        if (mode !== "explore") return;
-        resetSelection();
-        const p = feature.properties;
-        const [lon, lat] = feature.geometry.coordinates;
-        const dist = p.distance_to_lake == null ? "N/A" : `${p.distance_to_lake.toFixed(1)} m`;
-        showInfo(
-            `<b>Campsite:</b> ${escapeHTML(p.camp_id)}<br>` +
-            `<b>Lake:</b> ${escapeHTML(p.lake_name || "N/A")}<br>` +
-            `<b>Status:</b> ${escapeHTML(p.status || "N/A")}<br>` +
-            `<b>District:</b> ${escapeHTML(p.district || "N/A")}<br>` +
-            `<b>Location:</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}<br>` +
-            `<b>Distance to matched lake:</b> ${dist}<p class="camp-reports">Loading campsite links…</p>`
-        );
-        const links = content.querySelector(".camp-reports");
-        if (!reportsRequest) {
-            reportsRequest = fetch("campsite_reports.json").then(response => {
-                if (!response.ok) throw Error("Campsite directory unavailable");
-                return response.json();
-            }).catch(() => {
-                reportsRequest = null;
-                return null;
-            });
-        }
-        const reports = await reportsRequest;
-        // A later selection replaces this element, so stale responses cannot overwrite it.
-        if (links.isConnected) links.innerHTML = campsiteReportHTML(reports?.[p.camp_id]);
-    }
-
     const campsitesLayer = L.markerClusterGroup();
     L.geoJSON(campsites, {
         pointToLayer: function (feature, latlng) {
@@ -322,7 +282,15 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             });
         },
         onEachFeature: function (feature, layer) {
-            layer.on("click", () => showCampsite(feature));
+            const p = feature.properties;
+            const dist = p.distance_to_lake == null ? "N/A" : `${p.distance_to_lake.toFixed(1)} m`;
+            bindFeatureInfo(layer,
+                `<b>Campsite:</b> ${escapeHTML(p.camp_id ?? "N/A")}<br>` +
+                `<b>Lake:</b> ${escapeHTML(p.lake_name || "N/A")}<br>` +
+                `<b>Status:</b> ${escapeHTML(p.status || "N/A")}<br>` +
+                `<b>District:</b> ${escapeHTML(p.district || "N/A")}<br>` +
+                `<b>Distance to matched lake:</b> ${dist}`
+            );
         }
     }).addTo(campsitesLayer);
     campsitesLayer.addTo(map);

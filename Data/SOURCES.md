@@ -201,15 +201,3 @@ scripts, selected Crow Lake (`16028700`), zoomed to level 14 and opened a matchi
 popup with fish observations, clarity and four MPCA assessments. A visual browser
 check could not run because the Chromium download returned an invalid archive.
 This limitation is distinct from the passing DOM and HTTP checks.
-
-## Campsite reports
-
-The local `maps/campsite_reports.json` directory is the campsite subset of
-[the trip directory in PR #16](https://github.com/gerritsp/BWCA-map/blob/b664b397614234d4ba7dca78c0ec8ec789b7922e/maps/trip_directory.json).
-Each map camp ID points to a BWCA.com entity ID and display number, in that order.
-The original matches used UTM zone 15N, allowing 50 m with a matching lake site
-number or 12 m for a unique nearby candidate. Ambiguous and duplicate assignments
-were excluded. Check the coordinates when the numbering differs.
-
-Reports, ratings and photographs stay on BWCA.com. Unmatched sites link to the
-[BWCA.com campsite lookup](https://bwca.com/index.cfm?fuseaction=maps.camplookup).
