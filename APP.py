@@ -548,6 +548,10 @@ def render_map(graph, out_path="maps/bwca_graph_map.html"):
     out_path = REPO_ROOT / out_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
+    directory = REPO_ROOT / "maps" / "trip_directory.json"
+    if out_path.parent.resolve() != directory.parent.resolve():
+        (out_path.parent / directory.name).write_bytes(directory.read_bytes())
+
     js_filename = out_path.stem + ".js"
     engine_filename = out_path.stem + "_engine.js"
     lakes_filename = out_path.stem + "_lakes.json"

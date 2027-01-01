@@ -9,6 +9,14 @@ function portageTooltip(p) {
     const length = rods == null ? "Rods unavailable" : `${rods} ${rods === 1 ? "rod" : "rods"}`;
     return `${escapeHTML(name)} · ${length}`;
 }
+function campsiteReportHTML(match) {
+    if (!Array.isArray(match) || !Number.isSafeInteger(match[0]) || match[0] <= 0 ||
+        !/^\d+$/.test(match[1])) return "";
+    const [entity, number] = match;
+    return `<p><a href="https://bwca.com/index.cfm?fuseaction=maps.camp_info&amp;entityid=${entity}" target="_blank" rel="noopener noreferrer">BWCA.com campsite #${escapeHTML(number)} · Details and reports →</a>
+        <br><small>Matched by location. Site numbers may differ.</small></p>`;
+}
+
 function fetchLakeBundle(unique_guid) {
     if (!lakeBundlePromises.has(unique_guid)) {
         const promise = fetch(`${LAKE_BUNDLES_URL}${encodeURIComponent(unique_guid)}.json`)
@@ -126,6 +134,51 @@ const LAKES_URL = "__LAKES_URL__";
     function bindFeatureInfo(layer, html) {
         layer.on("click", () => { if (mode === "explore") { resetSelection(); showInfo(html); } });
     }
+    function bwcaLink(query, label) {
+        return `<a href="https://bwca.com/index.cfm?${escapeHTML(query)}" target="_blank" rel="noopener noreferrer">${escapeHTML(label)}</a>`;
+    }
+    function lakeReportLinks(place) {
+        if (!place) return "";
+        const items = place.reports.map(([id, category]) =>
+            `<li>${bwcaLink("fuseaction=maps.point_info&scode=N&pt_id=" + id, category + " · " + id)}</li>`
+        ).join("");
+        return `<h3>BWCA.com points of interest</h3><ul>${items}</ul>`;
+    }
+
+    function placeLayer(places, color) {
+        const group = L.markerClusterGroup({disableClusteringAtZoom: 13});
+        for (const place of places) {
+            const [lon, lat] = place.coords;
+            const marker = L.circleMarker([lat, lon], {
+                radius: 6, color, fillColor: color, fillOpacity: 0.9, bubblingMouseEvents: true
+            });
+            let details;
+            if (place.business) {
+                details = `<p>${escapeHTML(place.address)}</p><p>Approximate street address</p>` +
+                    bwcaLink("fuseaction=outfitting.ofdetails&buslink=1&busid=" + place.business, "Outfitter details on BWCA.com");
+            } else if (place.guid) {
+                details = "<p>This marker groups reports on or near the lake. Open a report for its location.</p>" + lakeReportLinks(place);
+            } else {
+                details = `<p>${escapeHTML(place.kind)}</p><a href="https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/${encodeURIComponent(place.gnis)}" target="_blank" rel="noopener noreferrer">USGS place record</a>`;
+            }
+            marker.bindTooltip(escapeHTML(place.name + (place.guid ? " · lake reports" : "")));
+            bindFeatureInfo(marker, `<h2>${escapeHTML(place.name)}</h2>` + details);
+            group.addLayer(marker);
+        }
+        return group;
+    }
+
+    // Keep optional map content independent of route network loading.
+    const directoryReady = fetch("trip_directory.json").then(response => {
+        if (!response.ok) throw Error("Trip directory unavailable");
+        return response.json();
+    }).then(directory => ({
+        ...directory,
+        reportsByLake: new Map(directory.places.filter(p => p.guid).map(p => [p.guid, p]))
+    })).catch(error => {
+        console.warn("Could not load optional trip directory", error);
+        return null;
+    });
     const lakeLayersByGuid = new Map();
     async function openLakeData(layer, guid) {
         resetSelection();
@@ -139,6 +192,10 @@ const LAKES_URL = "__LAKES_URL__";
             if (request === selectionRequest) showInfo(lakeBundleHTML(bundle));
         } catch (error) {
             if (request === selectionRequest) showInfo(`<h2>${name}</h2><p>Could not load lake data. Select this lake again to retry.</p>`);
+        }
+        const directory = await directoryReady;
+        if (request === selectionRequest && directory) {
+            content.insertAdjacentHTML("beforeend", lakeReportLinks(directory.reportsByLake.get(guid)));
         }
     }
     const lakesLayer = L.geoJSON(lakes, {
@@ -264,13 +321,24 @@ const LAKES_URL = "__LAKES_URL__";
         onEachFeature: function (feature, layer) {
             const p = feature.properties;
             const dist = p.distance_to_lake == null ? "N/A" : `${p.distance_to_lake.toFixed(1)} m`;
-            bindFeatureInfo(layer,
-                `<b>Campsite:</b> ${escapeHTML(p.camp_id ?? "N/A")}<br>` +
-                `<b>Lake:</b> ${escapeHTML(p.lake_name || "N/A")}<br>` +
-                `<b>Status:</b> ${escapeHTML(p.status || "N/A")}<br>` +
-                `<b>District:</b> ${escapeHTML(p.district || "N/A")}<br>` +
-                `<b>Distance to matched lake:</b> ${dist}`
-            );
+            const [lon, lat] = feature.geometry.coordinates;
+            layer.on("click", async () => {
+                if (mode !== "explore") return;
+                resetSelection();
+                const request = selectionRequest;
+                showInfo(
+                    `<b>Campsite:</b> ${escapeHTML(p.camp_id ?? "N/A")}<br>` +
+                    `<b>Lake:</b> ${escapeHTML(p.lake_name || "N/A")}<br>` +
+                    `<b>Status:</b> ${escapeHTML(p.status || "N/A")}<br>` +
+                    `<b>District:</b> ${escapeHTML(p.district || "N/A")}<br>` +
+                    `<b>Location:</b> ${lat.toFixed(5)}, ${lon.toFixed(5)}<br>` +
+                    `<b>Distance to matched lake:</b> ${dist}`
+                );
+                const directory = await directoryReady;
+                if (request === selectionRequest) {
+                    content.insertAdjacentHTML("beforeend", campsiteReportHTML(directory?.campsites?.[p.camp_id]));
+                }
+            });
         }
     }).addTo(campsitesLayer);
     campsitesLayer.addTo(map);
@@ -327,7 +395,7 @@ const LAKES_URL = "__LAKES_URL__";
     // Add the non-interactive outline last so the soft boundary stays legible.
     boundaryOutline.addTo(map);
 
-    L.control.layers(
+    const layerControl = L.control.layers(
         { "Street map": streetMap, "Topographic": topoMap },
         {
             "Lakes": lakesLayer,
@@ -340,6 +408,14 @@ const LAKES_URL = "__LAKES_URL__";
         },
         { collapsed: true }
     ).addTo(map);
+
+    directoryReady.then(directory => {
+        if (!directory) return;
+        const {places, outfitters} = directory;
+        layerControl.addOverlay(placeLayer(places.filter(p => p.guid), "#73419a"), "Points of interest");
+        layerControl.addOverlay(placeLayer(places.filter(p => p.gnis), "#006a89"), "Landmarks");
+        layerControl.addOverlay(placeLayer(outfitters, "#ae5813"), "Outfitters");
+    });
 
     if (!boundaryBounds.isValid()) map.fitBounds(lakesLayer.getBounds());
     function zoomToLakeFromHash() {
