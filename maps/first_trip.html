@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first BWCA trip · Find your lake</title>
+<meta name="description" content="Plan a first Boundary Waters canoe trip with permit guidance, portage tips and a printable packing checklist for day and overnight paddles.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8f2;color:#193b35;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:24px 20px 64px}
+nav,.tools:not([hidden]),.links{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+nav,.tools{justify-content:space-between}
+nav{padding-bottom:20px;border-bottom:1px solid #dbe3d8}
+a{color:#256653;text-underline-offset:3px}
+nav a{font-weight:650;text-decoration:none}
+.brand,.kicker{letter-spacing:.14em;font-size:12px;font-weight:800;text-transform:uppercase}
+header{padding:48px 0 32px}
+h1,h2,h3{font:normal 32px/1.12 Georgia,serif;margin:0 0 12px}
+h1{font-size:clamp(40px,6vw,64px)}
+h3{font-size:24px}
+p{margin:0 0 14px;max-width:68ch}
+header p{font-size:18px}
+header .kicker{color:#526d62}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article,.kit{background:white;border:1px solid #dbe3d8;border-radius:14px;padding:22px}
+article p:last-child{margin:0}
+#packing{margin:40px 0 24px;scroll-margin-top:12px}
+.tools:not([hidden]){background:#193b35;color:white;padding:16px;border-radius:14px;margin:20px 0 12px}
+.tools label{cursor:pointer}
+input{width:18px;height:18px;accent-color:#256653;vertical-align:middle;margin:0 6px 2px 0;flex-shrink:0}
+button{background:#fff;color:#193b35;border:none;font:inherit;font-weight:650;padding:9px 14px;border-radius:8px;cursor:pointer}
+.kit label{display:flex;align-items:baseline;gap:5px;cursor:pointer;padding:9px 0;border-top:1px solid #e3eae3}
+.kit label:has(:checked){color:#60746a;text-decoration:line-through}
+#storage,footer{font-size:14px;color:#50695f}
+footer{border-top:1px solid #dbe3d8;padding-top:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}header{padding:30px 0 14px}main{padding:18px 14px}article,.kit{padding:16px}}
+#trip-photos{margin-top:40px}
+.trip-gallery{display:grid;grid-template-columns:3fr 3fr 5fr 3fr;grid-template-rows:repeat(2,minmax(0,1fr));aspect-ratio:3/1;gap:12px}
+.trip-gallery img{width:100%;height:100%;min-height:0;min-width:0;object-fit:cover;border-radius:12px}
+.trip-gallery .portrait{grid-row:1/3}
+.trip-gallery img:last-child{grid-column:4}
+@media(max-width:720px){
+ .trip-gallery{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;aspect-ratio:auto;gap:8px}
+ .trip-gallery img{height:auto;aspect-ratio:4/3}
+ .trip-gallery .portrait{grid-row:auto;aspect-ratio:3/4}
+ .trip-gallery img:last-child{grid-column:1/-1;aspect-ratio:4/3;object-position:center 75%}
+}
+@media print{
+ #trip-photos{display:none}
+ nav,header .links,button,#storage,.tools .links{display:none}
+ #packing{break-before:page;margin:0}
+ body{background:white;font-size:10pt}
+ main,header{padding:0}
+ .grid{grid-template-columns:1fr 1fr;gap:8px}
+ .tools:not([hidden]),article,.kit{padding:8px;color:black;background:white;break-inside:avoid}
+ .kit label{padding:3px 0}
+ h3{font-size:15pt}
+}
+</style>
+<script defer src="first_trip.js"></script>
+<link rel="stylesheet" href="northwoods.css">
+<link rel="stylesheet" href="photo-heading.css">
+</head>
+<body>
+<main>
+<nav aria-label="Site">
+ <a class="brand" href="index.html">BWCA · Trip Explorer</a>
+ <div class="links"><a href="permits.html">Permits</a><a href="bwca_graph_map.html">Plan a route</a><a href="lake_search.html">Lake search</a></div>
+</nav>
+<header class="photo-heading canoe">
+ <div>
+ <p class="kicker">Boundary Waters · Canoe guide</p>
+ <h1>Your first BWCA trip.</h1>
+ <p>Start small. Pick a lake close to your entry point, set up camp, and explore with a lighter canoe the next day.</p>
+ <div class="links"><a href="#packing">Jump to the packing list ↓</a><a href="bwca_graph_map.html">Open the map →</a></div>
+ </div>
+ <img src="canoe-dusk.webp" alt="" fetchpriority="high">
+</header>
+<section class="grid" aria-label="Before you launch">
+ <article>
+  <h3>Choose a manageable route</h3>
+  <p>For a first overnight, try two nights at one base camp. Pick sheltered water and a short first day. Mark several backup campsites since your permit doesn’t reserve a specific site.</p>
+  <p>Trace the way back on a paper map. Share your itinerary, exit time and overdue plan with someone at home.</p>
+ </article>
+ <article>
+  <h3>Get the right permit</h3>
+  <p><a href="permits.html">Check permits for your trip →</a></p>
+  <p>For overnight paddling from May 1 through September 30, reserve a quota permit for your exact entry point and date. For other overnight paddle trips and year-round nonmotorized day trips, use a self-issued permit.</p>
+  <p>Check <a href="https://www.recreation.gov/permits/233396">Recreation.gov</a> for pickup instructions, closures and current rules. The permit holder or listed alternate needs photo ID at pickup.</p>
+ </article>
+ <article>
+  <h3>Count the carries</h3>
+  <p>A portage is a trail where you carry the canoe and gear between waters. One rod is 16½ feet. An 80-rod trail is a quarter mile.</p>
+  <p>Carry everything in one pass and you walk ¼ mile. Split it into two loads and you walk ¾ mile including the trip back. Practice lifting your loaded packs at home.</p>
+ </article>
+ <article>
+  <h3>Leave room for weather</h3>
+  <p>Check the forecast before launching. Wear your life jacket on the water. If wind builds, be ready to wait on shore. Allow time to find a designated campsite in daylight.</p>
+  <p>Verify the route on a current canoe map. A stream drawn on the <a href="limitations.html">planning map</a> may be too shallow or blocked.</p>
+ </article>
+</section>
+<section id="packing">
+ <h2>What to pack</h2>
+ <p>Ask your outfitter what comes with your rental. Assign one person to each shared item and adjust this list for the season and your group.</p>
+ <div class="tools" hidden>
+  <div class="links" role="radiogroup" aria-label="Trip length">
+   <label><input type="radio" name="trip" value="day">Day trip</label>
+   <label><input type="radio" name="trip" value="overnight" checked>Overnight</label>
+  </div>
+  <strong id="progress" aria-live="polite"></strong>
+  <button type="button" id="print">Print guide</button>
+ </div>
+ <p id="storage"></p>
+ <div class="grid">
+  <section class="kit">
+   <h3>For each paddler</h3>
+   <label><input type="checkbox" id="pfd">Fitted life jacket and whistle</label>
+   <label><input type="checkbox" id="paddle">Paddle sized to fit</label>
+   <label><input type="checkbox" id="clothes">Quick-drying layers, warm layer and rain gear</label>
+   <label><input type="checkbox" id="shoes">Water shoes with good grip</label>
+   <label><input type="checkbox" id="dry-socks">Dry socks</label>
+   <label><input type="checkbox" id="sun">Hat, sunscreen and insect repellent</label>
+   <label><input type="checkbox" id="meds">Personal medications and hygiene supplies</label>
+   <label><input type="checkbox" id="water">Filled water bottles and snacks</label>
+   <label><input type="checkbox" id="light">Headlamp and spare batteries</label>
+  </section>
+  <section class="kit">
+   <h3>For the group</h3>
+   <label><input type="checkbox" id="permit">Permit, photo ID and pickup details</label>
+   <label><input type="checkbox" id="canoe">Canoe, spare paddle and carry yoke</label>
+   <label><input type="checkbox" id="map">Waterproof paper maps and compass</label>
+   <label><input type="checkbox" id="aid">First-aid and repair kits</label>
+   <label><input type="checkbox" id="signal">Emergency communication device</label>
+   <label><input type="checkbox" id="bags">Dry bags and waterproof pack liners</label>
+   <label><input type="checkbox" id="treat">Water treatment and backup method</label>
+   <label><input type="checkbox" id="food">Meals, extra food and trash bags</label>
+   <label><input type="checkbox" id="bear">IGBC-certified bear-resistant container</label>
+  </section>
+  <section class="kit" data-overnight>
+   <h3>Overnight · Sleep and shelter</h3>
+   <label><input type="checkbox" id="tent">Tent, poles, stakes and rainfly</label>
+   <label><input type="checkbox" id="sleep">Sleeping bag and pad for each camper</label>
+   <label><input type="checkbox" id="dry">Dry camp shoes and sleep clothes</label>
+   <label><input type="checkbox" id="tarp">Tarp and cord</label>
+  </section>
+  <section class="kit" data-overnight>
+   <h3>Overnight · Camp kitchen</h3>
+   <label><input type="checkbox" id="stove">Stove, fuel and waterproof ignition</label>
+   <label><input type="checkbox" id="pot">Pot, lid and cooking utensils</label>
+   <label><input type="checkbox" id="bowl">Bowl, mug and spoon per person</label>
+   <label><input type="checkbox" id="cleanup">Dish basin, strainer and scrub pad</label>
+  </section>
+ </div>
+</section>
+<footer>
+ <p>Plan how you’ll secure food, trash and scented items. Check current food storage orders and fire restrictions before you leave. Pack out all trash.</p>
+ <div class="links"><a href="https://www.fs.usda.gov/sites/nfs/files/r09/superior/publication/USFS%20BWCAW%20Trip%20Planning%20Guide%202023.pdf">Forest Service planning guide (PDF)</a><a href="https://www.recreation.gov/permits/233396">Permits and current notices</a><a href="index.html">Home</a></div>
+</footer>
+<section id="trip-photos">
+ <h2>From the portage to camp</h2>
+ <div class="trip-gallery">
+  <img class="portrait" src="portage-trail.jpg" width="552" height="800" loading="lazy" decoding="async" alt="A canoe resting against boulders on a wooded portage trail">
+  <img class="portrait" src="canoe-shore.webp" width="600" height="800" loading="lazy" decoding="async" alt="A paddle leaning against an overturned canoe beside the lake">
+  <img src="rocky-camp.webp" width="800" height="600" loading="lazy" decoding="async" alt="Canoes on a rocky point overlooking still water">
+  <img src="lake-loons.webp" width="800" height="600" loading="lazy" decoding="async" alt="Two loons swimming across the lake">
+  <img class="portrait" src="campfire-dusk.webp" width="600" height="800" loading="lazy" decoding="async" alt="A campfire beneath a pink evening sky beside the lake">
+ </div>
+</section>
+</main>
+</body>
+</html>

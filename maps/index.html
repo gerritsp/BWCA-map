@@ -4,26 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Explore BWCA lakes, fisheries surveys, entry points, portages, and experimental canoe routes.">
-<title>BWCA · Trip Explorer</title>
+<title>Find your lake · BWCA Trip Explorer</title>
+<link rel="stylesheet" href="northwoods.css">
 <style>
-:root{--ink:#193b35;--muted:#61736b;--paper:#f7f8f2;--line:#dbe3d8;--accent:#256653;--card:#fff;--warn:#9a5b12}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:28px 22px 64px}nav{display:flex;justify-content:space-between;gap:18px;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--line)}nav strong{letter-spacing:.16em}nav div{display:flex;gap:18px;flex-wrap:wrap}a{color:var(--accent)}nav a{text-decoration:none;font-weight:650}.hero{padding:70px 0 48px;max-width:790px}.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:10px;font-weight:800;color:var(--muted)}h1{font:56px/1.04 Georgia,serif;margin:14px 0 20px}h2{font:30px/1.2 Georgia,serif;margin:0 0 10px}.lead{font-size:19px;color:var(--muted);max-width:700px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.button{display:inline-block;padding:12px 18px;border-radius:9px;text-decoration:none;font-weight:750;border:1px solid var(--accent)}.primary{background:var(--accent);color:white}.secondary{background:var(--card)}.notice{padding:18px 20px;margin:0 0 30px;border:1px solid #e8c98f;border-left:5px solid #c8862a;border-radius:12px;background:#fff9eb;color:#67431c}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{display:block;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-decoration:none;color:var(--ink)}.card span{display:block;margin-top:8px;color:var(--muted)}.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:40px 0}.fact{padding:18px;border-top:2px solid var(--line)}.fact strong{display:block;font:28px Georgia,serif}.fact span{color:var(--muted);font-size:12px}footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}@media(max-width:760px){main{padding:20px 16px 45px}.hero{padding:48px 0 34px}h1{font-size:42px}.grid{grid-template-columns:1fr}.facts{grid-template-columns:repeat(2,1fr)}nav{align-items:flex-start;flex-direction:column}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,sans-serif}
+main{margin:auto;max-width:1240px;padding:0 24px 50px}
+a{color:var(--accent)}
+nav,nav div,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:16px 26px}
+nav{justify-content:space-between;font-weight:600;font-size:15px}
+.brand{letter-spacing:.14em;font-size:13px;text-transform:uppercase}
+.hero{
+ background:linear-gradient(90deg,#052d2de6 0%,#0b3536b8 32%,transparent 65%),
+            url(lake-sunset.webp) center/cover no-repeat #24565c;
+ color:white;margin:26px 0 0;padding:clamp(44px,7vw,100px) clamp(24px,5vw,72px);
+ border-radius:18px 18px 0 0
+}
+.hero p{max-width:440px;font-size:18px;margin:0 0 28px;color:#f0f8f5}
+.hero .region{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.18em;color:var(--sun);margin-bottom:16px}
+h1{font:normal clamp(50px,6.5vw,94px)/1 Georgia,serif;letter-spacing:-.045em;margin:0 0 20px}
+.actions{gap:12px}
+.actions a{border:1px solid #c4e8df;border-radius:8px;padding:12px 19px;text-decoration:none;font-weight:700;color:white;background:#06302e99}
+.actions .primary{background:var(--sun);color:#123b36;border-color:var(--sun)}
+.actions a:hover{background:white;color:var(--pine)}
+.facts,.grid{display:grid;grid-template-columns:repeat(3,1fr)}
+.facts{background:var(--pine);color:var(--foam);padding:20px 0;border-radius:0 0 18px 18px}
+.facts div{text-align:center;font-size:14px;padding:0 6px}
+.facts div+div{border-left:1px solid #46756e}
+.facts strong{font:32px Georgia,serif;margin-right:9px;color:white}
+.grid{margin:32px 0;gap:18px}
+.grid a{color:var(--ink);text-decoration:none;padding:22px;background:#ffffffc9;border-radius:12px;border:1px solid var(--line)}
+.grid a:hover{border-color:var(--accent);background:#fff}
+.grid strong{display:flex;align-items:center;justify-content:space-between;font:26px Georgia,serif;margin-bottom:10px}
+.grid strong:after{content:"→";font:20px system-ui;color:#23767b}
+.grid span,footer{color:var(--muted)}
+.notice{padding:18px;background:#fff5dc;border-left:4px solid #c68732;color:#58411c;font-size:14px}
+.gallery{margin:36px 0 0}
+.gallery h2{font:normal clamp(28px,4vw,38px)/1.15 Georgia,serif;margin:0 0 16px}
+.photos{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.photos img{grid-column:span 4;display:block;width:100%;height:auto;aspect-ratio:5/4;object-fit:cover;border-radius:12px}
+.photos img:nth-child(-n+3){grid-column:span 3;aspect-ratio:3/4}
+.photos img:nth-child(2){grid-column:span 6;aspect-ratio:2/1;height:100%;min-height:0}
+.photos img:nth-child(4){object-position:center 63%}
+.photos img:nth-child(6){object-position:center 31%}
+.photos img:last-child{grid-column:1/-1;aspect-ratio:3/1;object-position:center 58%}
+@media(max-width:650px){
+ .photos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .photos img:nth-child(n){grid-column:span 1;aspect-ratio:3/4;height:auto}
+ .photos img:last-child{grid-column:1/-1;aspect-ratio:4/3}
+}
+footer{margin-top:24px;font-size:13px}
+@media(max-width:850px){
+ .facts strong{display:block;margin:0}
+ .grid{grid-template-columns:1fr;gap:10px}
+ .hero{background-position:64% center}
+}
+@media(max-width:650px){
+ main{padding:0 14px 30px}
+ nav div{gap:6px;justify-content:space-between;width:100%;font-size:clamp(12px,3.6vw,15px)}
+ .hero{margin-top:14px;padding:150px 18px 26px;background-image:linear-gradient(0deg,#062d2e 35%,#0a3536e8 50%,#0a353680 61%,transparent 75%),url(lake-sunset.webp);background-position:center,68% top;background-size:cover,max(100%,420px) auto}
+ h1{font-size:clamp(37px,10.2vw,58px)}
+ .hero p{font-size:16px;margin-bottom:20px}
+ .hero .region{font-size:10px;letter-spacing:.1em;margin-bottom:10px}
+ .actions{gap:8px}
+ .actions a{font-size:14px;padding:10px 12px}
+ .facts div{font-size:12px}
+ .facts strong{font-size:26px}
+ .grid{margin:18px 0}
+}
 </style>
 </head>
 <body><main>
-<nav><strong>BWCA · TRIP EXPLORER</strong><div><a href="bwca_graph_map.html">Map</a><a href="lake_search.html">Lake search</a><a href="limitations.html">Limitations</a></div></nav>
-<section class="hero"><p class="eyebrow">Boundary Waters planning</p><h1>Find the water that calls you.</h1><p class="lead">Explore lakes, compare fisheries surveys, start from a permit entry point, and test routes across the mapped BWCA network.</p><div class="actions"><a class="button primary" href="bwca_graph_map.html">Open the interactive map</a><a class="button secondary" href="lake_search.html">Search 1,361 lakes</a></div></section>
-<div class="notice"><strong>Public beta.</strong> Some entry connections and river routes still need field or source review. This is a planning aid—not a navigational map. Verify permits, closures, water levels, portages, and routes with current official sources.</div>
-<section class="grid" aria-label="Site sections">
- <a class="card" href="bwca_graph_map.html"><strong>Explore and route</strong><span>Compare A* and Dijkstra routes on the same mapped-distance graph.</span></a>
- <a class="card" href="lake_search.html"><strong>Find a lake</strong><span>Filter by fish survey results, size, depth, clarity, campsites, and entry effort.</span></a>
- <a class="card" href="limitations.html"><strong>Review coverage</strong><span>See exactly what is included, inferred, incomplete, or unsuitable for navigation.</span></a>
+<nav aria-label="Site">
+ <a class="brand" href="index.html">BWCA · Trip Explorer</a>
+ <div><a href="bwca_graph_map.html">Map</a><a href="lake_search.html">Lake search</a><a href="first_trip.html">First trip</a><a href="permits.html">Permits</a><a href="limitations.html">Coverage</a></div>
+</nav>
+<section class="hero">
+ <p class="region">Boundary Waters · Minnesota</p>
+ <h1>Find your lake.</h1>
+ <p>Pick an entry point, trace a canoe route, and see what’s swimming beneath the surface.</p>
+ <div class="actions"><a class="primary" href="bwca_graph_map.html">Plan a route →</a><a href="lake_search.html">Find a lake</a></div>
 </section>
 <section class="facts" aria-label="Current coverage">
- <div class="fact"><strong>1,361</strong><span>searchable lake bundles</span></div>
- <div class="fact"><strong>69</strong><span>permit entry codes</span></div>
- <div class="fact"><strong>905</strong><span>mapped portage segments</span></div>
- <div class="fact"><strong>2</strong><span>route algorithms</span></div>
+ <div><strong>1,361</strong> searchable lakes</div>
+ <div><strong>69</strong> entry codes</div>
+ <div><strong>905</strong> mapped portages</div>
 </section>
-<footer>© 2026 Peter Gerrits and contributors · <a href="legal.html">Data sources, copyright &amp; terms</a> · <a href="limitations.html">Coverage &amp; limitations</a><br>Planning aid only—not for navigation.</footer>
+<section class="grid" aria-label="Trip planning">
+ <a href="first_trip.html"><strong>Your first trip</strong><span>Learn how portages work, check permits, and print a packing list.</span></a>
+ <a href="lake_search.html"><strong>Scout a lake</strong><span>Compare fish surveys, water clarity, depth, and campsites.</span></a>
+ <a href="bwca_graph_map.html"><strong>On the map</strong><span>Explore paddle distances, portage lengths, and possible routes between lakes.</span></a>
+</section>
+<div class="notice"><strong>Public beta.</strong> Some entry connections and river routes still need review. Verify permits, closures, water levels, and portages with current official sources. <a href="limitations.html">See known limitations</a>.</div>
+<section class="gallery" aria-labelledby="gallery-title">
+ <h2 id="gallery-title">A day on the water</h2>
+ <div class="photos">
+  <img src="tent-view.webp" width="600" height="800" loading="lazy" decoding="async" alt="A view of the lake through the open tent door at dawn">
+  <img src="pink-sky.webp" width="800" height="600" loading="lazy" decoding="async" alt="Pink clouds reflected in the still water beyond camp">
+  <img src="camp-paddles.webp" width="555" height="800" loading="lazy" decoding="async" alt="Wooden paddles and fishing rods leaning against a pine at camp">
+  <img src="summer-shore.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Blue sky and a pine shoreline reflected in rippling water">
+  <img src="twilight-bay.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Golden clouds reflected in a quiet bay beside a rocky shore">
+  <img src="mirror-pines.webp" width="1536" height="2048" loading="lazy" decoding="async" alt="Pink sunset clouds mirrored beneath a ridge of evergreens">
+  <img src="last-light.webp" width="800" height="600" loading="lazy" decoding="async" alt="Last light over the trees and a rocky lakeshore">
+ </div>
+</section>
+<footer>© 2026 Peter Gerrits and contributors · <a href="legal.html">Data sources, copyright &amp; terms</a><br>Planning aid only—not for navigation.</footer>
 </main></body>
 </html>

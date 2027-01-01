@@ -6,7 +6,30 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
 (async () => {
   let count = 0;
   const context = vm.createContext({fetch: async url => { count++; return {ok:true,json: async () => ({unique_guid:'{A}'})}; }});
+  vm.runInContext(fs.readFileSync('maps/lake_names.js', 'utf8'), context);
   vm.runInContext(source, context);
+  const guid = "{27A50AEB-EE78-4D3A-A4BE-B1D3DA289BAB}";
+  const original = JSON.parse(fs.readFileSync(`maps/fisheries/${guid}.json`, "utf8"));
+  assert.match(context.lakeBundleHTML(original), /<h2>Gerrits Lake<\/h2>/);
+  assert.equal(original.name, "Unnamed");
+  assert.equal(context.lakeDisplayName("{other}", "Unnamed"), "Unnamed");
+  assert.equal(context.lakeDisplayName(guid, "Official name"), "Official name");
+  assert.equal(context.travelTimeLabel(59.9), "1 hr 0 min");
+  assert.equal(context.travelTimeLabel(126.4), "2 hr 6 min");
+  assert.equal(context.travelTimeLabel(0.1), "< 1 min");
+  assert.match(context.lakeAreaHTML(640), /640 acres<br>1.00 sq mi/);
+  assert.match(context.lakeAreaHTML(0.5), /&lt; 0.001 sq mi/);
+  assert.equal(context.lakeAreaHTML(null), "Area: N/A");
+  assert.match(context.lakeBundleHTML(null, {acres:320}), /0.50 sq mi/);
+  const tooltip = context.portageTooltip;
+  assert.equal(tooltip({name: 'Portage 876', length_rods: 377.4}), 'Portage 876 · 377.4 rods');
+  assert.equal(tooltip({portage_number: 886, length_rods: 268}), 'Portage 886 · 268 rods');
+  assert.equal(tooltip({name: '<test>', length_rods: 1}), '&lt;test&gt; · 1 rod');
+  assert.equal(tooltip({}), 'Unnamed portage · Rods unavailable');
+  const portages = JSON.parse(fs.readFileSync('maps/bwca_graph_map_portages.json', 'utf8'));
+  for (const {properties} of portages.features) {
+    assert.match(tooltip(properties), / · \d+(?:\.\d)? rods?$/);
+  }
   await vm.runInContext('Promise.all([fetchLakeBundle("{A}"), fetchLakeBundle("{A}")])', context);
   assert.equal(count, 1);
   let bad = true;

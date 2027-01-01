@@ -3,6 +3,12 @@ const lakeBundlePromises = new Map();
 function escapeHTML(value) {
     return String(value ?? "N/A").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+function portageTooltip(p) {
+    const name = p.name || (p.portage_number != null ? `Portage ${p.portage_number}` : "Unnamed portage");
+    const rods = Number.isFinite(p.length_rods) ? Number(p.length_rods.toFixed(1)) : null;
+    const length = rods == null ? "Rods unavailable" : `${rods} ${rods === 1 ? "rod" : "rods"}`;
+    return `${escapeHTML(name)} · ${length}`;
+}
 function fetchLakeBundle(unique_guid) {
     if (!lakeBundlePromises.has(unique_guid)) {
         const promise = fetch(`${LAKE_BUNDLES_URL}${encodeURIComponent(unique_guid)}.json`)
@@ -18,7 +24,25 @@ function fetchLakeBundle(unique_guid) {
     }
     return lakeBundlePromises.get(unique_guid);
 }
-function lakeBundleHTML(bundle) {
+function travelTimeLabel(estimatedMinutes) {
+    const total = Math.round(estimatedMinutes);
+    if (estimatedMinutes > 0 && !total) return "< 1 min";
+    const hours = Math.floor(total / 60);
+    return hours ? `${hours} hr ${total % 60} min` : `${total} min`;
+}
+
+function lakeAreaHTML(acres) {
+    if (acres == null || String(acres).trim() === "" || !Number.isFinite(Number(acres)) || acres < 0) return "Area: N/A";
+    const area = Number(acres);
+    const miles = area / 640;
+    const label = miles > 0 && miles < 0.001 ? "&lt; 0.001" : miles.toFixed(miles < 0.1 ? 3 : 2);
+    return `Area: ${Number(area.toFixed(2)).toLocaleString("en-US")} acres<br>${label} sq mi`;
+}
+
+function lakeBundleHTML(bundle, mappedLake) {
+    if (!bundle && mappedLake) {
+        return `<h2>${escapeHTML(lakeDisplayName(mappedLake.unique_guid, mappedLake.name))}</h2>${lakeAreaHTML(mappedLake.acres)}<p>No detailed survey data available.</p>`;
+    }
     if (!bundle) return "No lake data is available for this polygon.";
     const info = bundle.lake_info || {};
     const lengths = bundle.fish_lengths;
@@ -39,8 +63,10 @@ function lakeBundleHTML(bundle) {
         return `<li>${escapeHTML(code)}: max sampled ${escapeHTML(sampled.length ? Math.max(...sampled) : null)} in; ${catchText.join("; ") || "no catch-rate record"}</li>`;
     }).join("");
     const latestClarity = clarity ? Object.entries(clarity).map(([k,v]) => `${escapeHTML(k)}: ${escapeHTML(v)}`).join(", ") : "N/A";
-    return `<div><h2>${escapeHTML(bundle.name)}</h2>
-      DOW: ${escapeHTML(bundle.dowlknum)}<br>Area: ${escapeHTML(info.areaAcres ?? bundle.project.area_acres)} acres<br>
+    const displayName = lakeDisplayName(bundle.unique_guid, bundle.name);
+    const note = displayName !== bundle.name && bundle.name ? `<small>Local nickname · Listed as ${escapeHTML(bundle.name)}</small><br>` : "";
+    return `<div><h2>${escapeHTML(displayName)}</h2>${note}
+      DOW: ${escapeHTML(bundle.dowlknum)}<br>${lakeAreaHTML(info.areaAcres ?? bundle.project?.area_acres ?? mappedLake?.acres)}<br>
       Maximum depth: ${escapeHTML(info.maxDepthFeet)} ft<br>Latest clarity: ${latestClarity}<br>
       Detailed surveys: ${escapeHTML(bundle.surveys.length)}; inventory surveys: ${escapeHTML(bundle.survey_inventory.length)}<br>
       MPCA assessments: ${escapeHTML(bundle.assessments.length)}${bundle.incomplete ? " (source collection incomplete)" : ""}<br>
@@ -101,7 +127,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         map.setMinZoom(map.getZoom());
     }
 
-    let mode = "explore", selectedLayer = null, selectionRequest = 0;
+    let mode = "route", selectedLayer = null, selectionRequest = 0;
     const content = document.getElementById("lake-content");
     const closeDetails = document.getElementById("close-details");
     const lakeDetailsEnabled = document.getElementById("lake-details-enabled");
@@ -126,11 +152,11 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         selectedLayer = layer;
         layer.setStyle({color: "#d48a29", weight: 3, fillOpacity: 0.3});
         const request = selectionRequest;
-        const name = escapeHTML(layer.feature.properties.name || "Unnamed lake");
+        const name = escapeHTML(lakeDisplayName(guid, layer.feature.properties.name));
         showInfo(`<h2>${name}</h2><p>Loading lake details…</p>`);
         try {
             const bundle = await fetchLakeBundle(guid);
-            if (request === selectionRequest) showInfo(lakeBundleHTML(bundle));
+            if (request === selectionRequest) showInfo(lakeBundleHTML(bundle, layer.feature.properties));
         } catch (error) {
             if (request === selectionRequest) showInfo(`<h2>${name}</h2><p>Could not load lake data. Select this lake again to retry.</p>`);
         }
@@ -145,7 +171,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         onEachFeature: function (feature, layer) {
             const p = feature.properties;
             lakeLayersByGuid.set(p.unique_guid, layer);
-            layer.bindTooltip(escapeHTML(p.name || "Unnamed lake"), {sticky: true});
+            layer.bindTooltip(escapeHTML(lakeDisplayName(p.unique_guid, p.name)), {sticky: true});
             layer.on("click", () => {
                 if (mode === "explore" && lakeDetailsEnabled.checked) {
                     openLakeData(layer, p.unique_guid);
@@ -168,6 +194,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             const p = feature.properties;
             const label = escapeHTML(p.name || "(unnamed)");
             const rods = p.length_rods == null ? "N/A" : `${p.length_rods.toFixed(1)} rods`;
+            layer.bindTooltip(portageTooltip(p), {sticky: true});
             const snappedNote = (p.start_snapped || p.end_snapped)
                 ? '<span style="color:#7c3aed;font-size:11px;">Endpoint adjusted &mdash; not surveyed</span><br>'
                 : "";
@@ -177,6 +204,9 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             }
             if (p.routing_type_a === "unresolved" || p.routing_type_b === "unresolved") {
                 routingNote += '<span style="color:#c2410c;font-size:11px;"><b>Routing review needed:</b> at least one landing lacks a confirmed water connection.</span><br>';
+            }
+            if (p.usfs_id === 5213 && p.lake_a === "Moose" && p.lake_b === "Flash" && p.routing_type_a === "unresolved") {
+                routingNote += "The map uses an approximate 41 m approach to Moose Lake. Verify the landing before travel.<br>";
             }
             if (!routingNote && p.routing_status === "review") routingNote = "<b>Routing review needed.</b><br>";
             if (p.estimated_approach) routingNote += `Estimated access to ${escapeHTML(p.estimated_approach.water)}. ${escapeHTML(p.estimated_approach.basis)}<br>`;
@@ -214,6 +244,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             <span style="display:inline-block;width:20px;border-top:3px dotted #c2410c;margin-right:4px;"></span>Portage (routing review needed)<br>
             <b>Rivers &amp; streams</b><br>
             <span style="display:inline-block;width:20px;border-top:2px solid #0891b2;margin-right:4px;"></span>Mapped routable river/stream<br>
+            <span style="display:inline-block;width:20px;border-top:2px dashed #0e7490;margin-right:4px;"></span>Additional perennial stream (unverified)<br>
             <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#f59e0b;border:2px solid white;box-shadow:0 0 2px rgba(0,0,0,0.5);margin-right:4px;vertical-align:middle;"></span>Entry point<br>
             <span style="display:inline-block;width:14px;height:10px;background:#ea580c;opacity:0.5;border:1px dashed #9a3412;margin-right:4px;vertical-align:middle;"></span>Burn area</details>
         `;
@@ -223,19 +254,23 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     };
     legend.addTo(map);
 
+    const extraStream = p => !p.routable && p.strm_type === "Stream (Perennial)";
     const riversLayer = L.geoJSON(rivers, {
         style: (feature) => ({
-            color: "#0891b2",
+            color: extraStream(feature.properties) ? "#0e7490" : "#0891b2",
             weight: feature.properties.routable ? 2 : 1.5,
             opacity: feature.properties.routable ? 0.85 : 0.6,
-            dashArray: feature.properties.routable ? null : "1 4"
+            dashArray: feature.properties.routable ? null : extraStream(feature.properties) ? "5 4" : "1 4"
         }),
         onEachFeature: function (feature, layer) {
             const p = feature.properties;
-            layer.bindTooltip(`${escapeHTML(p.name || "Unnamed stream")} &mdash; ${escapeHTML(p.strm_type || "Unknown type")}`);
+            const note = extraStream(p) ? " (paddling unverified)" : "";
+            layer.bindTooltip(`${escapeHTML(p.name || "Unnamed stream")} &mdash; ${escapeHTML(p.strm_type || "Unknown type")}${note}`);
         }
     }).addTo(map);
 
+    // Keep portages selectable where they overlap streams and burn polygons.
+    portagesLayer.bringToFront();
     const campsitesLayer = L.markerClusterGroup();
     L.geoJSON(campsites, {
         pointToLayer: function (feature, latlng) {
@@ -304,7 +339,8 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                 `${escapeHTML(p.name || "(unnamed)")}<br>` +
                 `<span style="font-size:11px; color:#555;">` +
                 `Official Forest Service point: ${lat}, ${lon}<br>` +
-                `Routing attachment: ${routingNote}</span>${locationNote}`
+                `Routing attachment: ${routingNote}</span>${locationNote}<br>` +
+                `<a href="permits.html?entry=${encodeURIComponent(p.code)}">Check permits →</a>`
             );
         }
     }).addTo(map);
@@ -334,7 +370,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const layer = lakeLayersByGuid.get(guid);
         if (!layer) return;
         map.fitBounds(layer.getBounds(), { maxZoom: 14 });
-        if (lakeDetailsEnabled.checked) openLakeData(layer, guid);
+        if (mode === "explore" && lakeDetailsEnabled.checked) openLakeData(layer, guid);
       } catch (err) { console.error("lake hash zoom failed", err); }
     }
     zoomToLakeFromHash();
@@ -387,7 +423,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                     return response.json();
                 })
                 .then(data => {
-                    GraphEngine.loadPrecomputed(engine, data);
+                    GraphEngine.loadPrecomputed(engine, data, portages);
                     fillMissingPortages();
                     graphLoaded = true;
                     setStatus("Click a point on a lake to start a route.");
@@ -448,6 +484,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     const entryAnchorNodes = new Set();
 
     function setStatus(text) {
+        document.getElementById("route-summary").hidden = true;
         document.getElementById("route-status-text").textContent = text;
     }
 
@@ -472,9 +509,10 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
 
     function computeAndDrawRoute() {
         const algorithm = document.getElementById("route-algorithm").value;
+        const streamMode = document.getElementById("stream-mode").value;
         const started = performance.now();
         const result = GraphEngine.shortestPath(engine, "start", "end", {
-            algorithm,
+            algorithm, streamMode,
             avoidBurnAreas,
             allowEstimatedApproaches: document.getElementById("estimated-approaches").checked,
             carries: Number(document.getElementById("route-carries").value),
@@ -488,7 +526,9 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             const disconnected = components.get("start") !== components.get("end");
             setStatus(disconnected
                 ? "The current map data does not yet connect these areas. This is a data limitation, not a statement that travel is impossible."
-                : "This route requires an unverified connection. Enable estimated approaches to preview it.");
+                : streamMode === "off"
+                    ? "No route with these settings. Try allowing additional perennial streams or estimated approaches."
+                    : "This route requires an unverified connection. Enable estimated approaches to preview it.");
             return;
         }
 
@@ -497,15 +537,16 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const ROUTE_COLORS = { portage: "#7c2d12", paddle: "#1d4ed8", river: "#0891b2", approach: "#d97706" };
 
         routeLayer = L.geoJSON(
-            segments.map((s) => ({ type: "Feature", properties: { kind: s.kind }, geometry: s.geometry })),
+            segments.map((s) => ({ type: "Feature", properties: { kind: s.kind, perennial: s.perennial }, geometry: s.geometry })),
             {
                 interactive: false,
                 style: (feature) => ({
-                    color: ROUTE_COLORS[feature.properties.kind],
+                    color: feature.properties.perennial && feature.properties.kind === "river" ? "#0e7490" : ROUTE_COLORS[feature.properties.kind],
+                    smoothFactor: 0, // Keep shoreline bends when zooming out.
                     weight: 5,
                     opacity: 0.9,
                     dashArray: feature.properties.kind === "portage" ? "2 6" :
-                        (feature.properties.kind === "approach" ? "8 6" : null)
+                        (feature.properties.kind === "approach" || feature.properties.perennial ? "8 6" : null)
                 })
             }
         ).addTo(map);
@@ -522,9 +563,6 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const approachKm = segments
             .filter((s) => s.kind === "approach")
             .reduce((sum, s) => sum + s.routeDistance, 0) / 1000;
-        const hours = Math.floor(result.estimatedMinutes / 60);
-        const minutes = Math.round(result.estimatedMinutes % 60);
-        const timeText = hours ? `${hours} hr ${minutes} min` : `${minutes} min`;
 
         const reviewNumbers = new Set();
         for (const id of result.path) {
@@ -534,23 +572,44 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const reviewNote = reviewNumbers.size
             ? ` Routing review needed for portage ${[...reviewNumbers].join(", ")}.` : "";
 
+        const streamNote = segments.some(edge => edge.perennial)
+            ? " Includes unverified perennial streams (dashed). Check passability and portages before travel." : "";
         const algorithmName = algorithm === "astar" ? "A*" : "Dijkstra";
-        setStatus(
-            `${algorithmName} route: ${(result.distance / 1000).toFixed(2)} km total ` +
-            `(${rods.toFixed(0)} rods of portaging, ${paddleKm.toFixed(2)} km paddling, ` +
-            `${riverKm.toFixed(2)} km river` +
-            `${approachKm ? `, ${approachKm.toFixed(2)} km approximate approach` : ""}); ` +
-            `estimated travel time ${timeText}. ` +
-            `Searched ${result.expanded.toLocaleString()} graph nodes in ${elapsedMs.toFixed(1)} ms.${reviewNote}${segments.some((edge, i) => edge.kind === "approach" && (result.path[i].includes(":estimate") || edge.to.includes(":estimate"))) ? " This route includes an unverified connection. Check landing access and water conditions." : ""}`
-        );
+        const estimated = segments.some((edge, i) => edge.kind === "approach" &&
+            (result.path[i].includes(":estimate") || edge.to.includes(":estimate")));
+        const estimateNote = estimated ? " This route includes an unverified connection. Check landing access and water conditions." : "";
+        document.getElementById("route-time").textContent = travelTimeLabel(result.estimatedMinutes);
+        document.getElementById("route-length").textContent = `${(result.distance / 1000).toFixed(2)} km`;
+        document.getElementById("route-breakdown").textContent = [
+            rods > 0 && `${rods.toFixed(0)} rods of portaging`,
+            paddleKm > 0 && `${paddleKm.toFixed(2)} km paddling`,
+            riverKm > 0 && `${riverKm.toFixed(2)} km river`,
+            approachKm > 0 && `${approachKm.toFixed(2)} km approximate approach`,
+        ].filter(Boolean).join(" · ");
+        document.getElementById("route-search").textContent =
+            `${algorithmName} searched ${result.expanded.toLocaleString()} graph nodes in ${elapsedMs.toFixed(1)} ms.`;
+        document.getElementById("route-status-text").textContent = (streamNote + reviewNote + estimateNote).trim();
+        const summary = document.getElementById("route-summary");
+        summary.hidden = false;
+        // Settings may be below the fold on a phone.
+        summary.parentElement.scrollIntoView({block: "nearest"});
     }
 
     function makeRouteControls() {
         const div = L.DomUtil.create("div", "legend");
         div.style.minWidth = "220px";
         div.innerHTML = `
-            <b>Route finder</b><br>
-            <span id="route-status-text">Click a point on a lake to start a route.</span>
+            <div aria-live="polite" aria-atomic="true">
+                <div id="route-summary" hidden>
+                    <div class="route-totals">
+                        Estimated travel time<strong id="route-time"></strong>
+                        Total distance<strong id="route-length"></strong>
+                    </div>
+                    <div id="route-breakdown"></div>
+                </div>
+                <div id="route-status-text">Click a point on a lake to start a route.</div>
+            </div>
+            <details class="search-details"><summary>Search statistics</summary><span id="route-search"></span></details>
             <div style="margin-top:8px; padding-top:8px; border-top:1px solid #e5e7eb;">
                 <label for="route-algorithm" style="display:block; margin-bottom:4px;">Routing algorithm</label>
                 <select id="route-algorithm" style="width:100%; margin-bottom:8px; padding:5px; border:1px solid #d1d5db; border-radius:4px; background:white;">
@@ -558,6 +617,12 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                     <option value="dijkstra">Dijkstra (baseline)</option>
                 </select>
                 <label style="display:block;margin-bottom:8px;"><input type="checkbox" id="estimated-approaches"> Include estimated approaches (unverified)</label>
+                <label for="stream-mode">Additional perennial streams (unverified)</label>
+                <select id="stream-mode" style="width:100%; margin-bottom:8px; padding:5px;">
+                    <option value="auto">Use if otherwise disconnected</option>
+                    <option value="include">Include in every search</option>
+                    <option value="off">Exclude</option>
+                </select>
                 <label for="route-carries" style="display:block; margin-bottom:4px;">Portage carry</label>
                 <select id="route-carries" style="width:100%; margin-bottom:8px; padding:5px; border:1px solid #d1d5db; border-radius:4px; background:white;">
                     <option value="1">Single carry</option>
@@ -582,9 +647,12 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         }
         document.getElementById("explore-mode").setAttribute("aria-pressed", String(mode === "explore"));
         document.getElementById("route-mode").setAttribute("aria-pressed", String(mode === "route"));
+        lakeDetailsEnabled.closest("label").hidden = mode === "route";
+        document.getElementById("lake-details").hidden = mode === "route";
         document.getElementById("route-controls").hidden = mode !== "route";
         document.getElementById("mode-help").textContent = mode === "route" ? "Click your start, then your destination. Lake details stay closed while you plan." : "Click a lake to explore its details. Your map stays clear.";
     }
+    setMode(mode);
     document.getElementById("explore-mode").addEventListener("click", () => setMode("explore"));
     document.getElementById("route-mode").addEventListener("click", () => setMode("route"));
     document.getElementById("route-clear-btn").addEventListener("click", clearRoute);
@@ -592,6 +660,9 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         if (nodes.has("start") && nodes.has("end")) computeAndDrawRoute();
     });
     document.getElementById("estimated-approaches").addEventListener("change", () => {
+        if (nodes.has("start") && nodes.has("end")) computeAndDrawRoute();
+    });
+    document.getElementById("stream-mode").addEventListener("change", () => {
         if (nodes.has("start") && nodes.has("end")) computeAndDrawRoute();
     });
     document.getElementById("route-carries").addEventListener("change", () => {
@@ -603,14 +674,25 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         if (nodes.has("start") && nodes.has("end")) computeAndDrawRoute();
     });
 
-    function handleRouteClick(latlng) {
+    function handleRouteClick(latlng, stream) {
+        if (stream && document.getElementById("stream-mode").value === "off") {
+            setStatus("Additional perennial streams are excluded. Change the stream setting to route from here.");
+            return;
+        }
         if (nodes.has("start") && nodes.has("end")) clearRoute();
 
         const clickCoord = [latlng.lng, latlng.lat];
-        let lakeFeature = findLakeAtPoint(clickCoord);
+        const role = nodes.has("start") ? "end" : "start";
+        let lakeFeature = stream ? null : findLakeAtPoint(clickCoord);
         let snappedCoord = clickCoord;
 
-        if (!lakeFeature) {
+        if (stream) {
+            snappedCoord = engine.attachStreamClick(role, stream, clickCoord);
+            if (!snappedCoord) {
+                setStatus("This stream is missing from the routing network.");
+                return;
+            }
+        } else if (!lakeFeature) {
             const nearest = nearestLake(clickCoord);
             if (!nearest.feature || nearest.distance > 200) {
                 setStatus("That's too far from any lake - click closer to the water.");
@@ -620,10 +702,11 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             snappedCoord = nearest.coord;
         }
 
-        const role = nodes.has("start") ? "end" : "start";
-        addNode(role, lakeFeature.properties.unique_guid, snappedCoord);
-        ensurePaddleAttachment(role);
-        wireRiverSnapEdges(role, lakeFeature.properties.unique_guid, snappedCoord);
+        if (!stream) {
+            addNode(role, lakeFeature.properties.unique_guid, snappedCoord);
+            ensurePaddleAttachment(role);
+            wireRiverSnapEdges(role, lakeFeature.properties.unique_guid, snappedCoord);
+        }
         if (!(adjacency.get(role) || []).length) {
             removeNode(role);
             setStatus("Couldn't attach that point to this lake's route network. Try nearer a portage or the shore.");
@@ -729,7 +812,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                     computeAndDrawRoute();
                 }
             } else if (layerType === "entry") handleEntryPointClick(e.layer.feature, e.latlng);
-            else handleRouteClick(e.latlng);
+            else handleRouteClick(e.latlng, layerType === "stream" ? e.layer.feature : null);
         } catch (error) {
             console.error("route graph unavailable", error);
         }
@@ -737,7 +820,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     map.on("click", e => routeClick(e));
     portagesLayer.on("click", e => routeClick(e, "portage"));
     campsitesLayer.on("click", e => routeClick(e));
-    riversLayer.on("click", e => routeClick(e));
+    riversLayer.on("click", e => routeClick(e, extraStream(e.layer.feature.properties) ? "stream" : "water"));
     entryPointsLayer.on("click", e => routeClick(e, "entry"));
     }
 

@@ -19,9 +19,13 @@ th{cursor:pointer;font-size:12px;color:var(--mut)}td.n{font-weight:600}
 :root{--bg:#f7f8f2;--fg:#193b35;--mut:#61736b;--line:#dbe3d8;--card:#fff;--acc:#256653}
 main{max-width:1180px;padding:24px}nav{display:flex;justify-content:space-between;gap:16px;align-items:center;font-size:12px}nav a{text-decoration:none}nav span,.eyebrow{letter-spacing:.14em;font-size:10px;font-weight:700}.intro{padding:38px 0 24px}.intro h1{font:42px Georgia,serif;margin:12px 0}.intro p{color:var(--mut)}.bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));align-items:end;padding:22px;gap:18px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px #193b3505}label{min-width:0;gap:8px}input,select{width:100%;min-width:0;max-width:100%;padding:11px;font-size:14px;border-radius:8px}select{text-overflow:ellipsis}input:focus,select:focus,button:focus,th:focus-visible{outline:2px solid var(--acc);outline-offset:2px}input:disabled{opacity:.55;cursor:not-allowed}.trip-bar{margin-top:14px;background:#edf2e9}.trip-heading{grid-column:1/-1}.trip-heading strong{display:block;font:20px Georgia,serif}.trip-heading span,.trip-help,.sort-help{color:var(--mut);font-size:12px}.reset{align-self:end;padding:11px 16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--fg);font-weight:600;cursor:pointer}#count{margin:25px 0 2px;font-size:13px}.sort-help{margin:0 0 12px}.wrap{background:white;border:1px solid var(--line);border-radius:14px}th,td{padding:15px 16px}th{background:#edf2e9;user-select:none}th[aria-sort=ascending],th[aria-sort=descending]{color:var(--fg)}.sort-arrow{display:inline-block;min-width:1em;color:var(--acc);font-size:14px}tbody tr:hover{background:#f0f6ef}td.n a{text-decoration:none;display:block;padding:4px 0}td.n a:hover{text-decoration:underline}.trip-result{font-size:12px;color:var(--mut)} @media(max-width:600px){main{padding:16px}.intro{padding:25px 0 16px}.intro h1{font-size:32px}nav span{display:none}.bar{padding:16px;gap:12px;grid-template-columns:1fr}.reset{width:100%}}
 </style>
+<link rel="stylesheet" href="northwoods.css">
+<link rel="stylesheet" href="photo-heading.css">
 </head>
 <body><main>
-<nav><a href="bwca_graph_map.html">← Back to the map</a><span><a href="index.html">HOME</a> · BWCA LAKE EXPLORER</span></nav><div class="intro"><p class="eyebrow">Find your next quiet place</p><h1>A lake for every adventure.</h1><p>Explore the Boundary Waters by fish, size, depth, and clarity.</p></div>
+<nav><a href="bwca_graph_map.html">← Back to the map</a><span><a href="index.html">HOME</a> · <a href="first_trip.html">FIRST TRIP</a> · <a href="permits.html">PERMITS</a></span></nav>
+<header class="intro photo-heading channel"><p class="eyebrow">Find your next quiet place</p><h1>A lake for every adventure.</h1><p>Explore the Boundary Waters by fish, size, depth, and clarity.</p> <img src="pine-channel.webp" alt="" fetchpriority="high">
+</header>
 <div class="bar">
  <label>Name<input id="q" placeholder="e.g. Saganaga"></label>
  <label>Fish species<select id="sp"><option value="">Any</option></select></label>
@@ -52,6 +56,7 @@ main{max-width:1180px;padding:24px}nav{display:flex;justify-content:space-betwee
 <p style="color:var(--mut);font-size:12px">Fish data: Minnesota DNR LakeFinder surveys. Counts and percentages describe survey catches, not total lake populations. Largest fish is the biggest sampled, not a guarantee. Planning aid only.</p>
 <footer class="site-legal">© 2026 Peter Gerrits and contributors · <a href="index.html">Home</a> · <a href="limitations.html">Coverage &amp; limitations</a> · <a href="legal.html">Data sources, copyright &amp; terms</a><br>Planning aid only—not for navigation.</footer>
 </main>
+<script src="lake_names.js"></script>
 <script>
 async function loadBundle(requestedGuid) {
   const response = await fetch(`fisheries/${encodeURIComponent(requestedGuid)}.json`);
@@ -179,7 +184,8 @@ $("sp").addEventListener("input",()=>{const enabled=!!$("sp").value;document.que
 $("ep").addEventListener("input",()=>{document.querySelectorAll(".trip-limit").forEach(el=>el.disabled=!$("ep").value);render();});
 $("reset").addEventListener("click",()=>{document.querySelectorAll("input").forEach(el=>el.value="");document.querySelectorAll("select").forEach(el=>el.selectedIndex=0);document.querySelectorAll(".trip-limit,.species-limit").forEach(el=>el.disabled=true);sortKey="n";sortDir=1;render();});
 Promise.all([fetch("lake_search_index.json").then(r=>r.json()),loadAccessIndex(),fetch("fisheries/species.json").then(r=>r.json())]).then(([d,a,s])=>{
-  data=d;access=a;speciesNames=s;entryByCode=new Map(a.entries.map(entry=>[entry.code,entry]));
+  data=d.map(row=>({...row,n:lakeDisplayName(row.g,row.n)}));
+  access=a;speciesNames=s;entryByCode=new Map(a.entries.map(entry=>[entry.code,entry]));
   a.entries.forEach(entry=>$("ep").add(new Option(entry.name,entry.code)));
   const codes=new Set();d.forEach(r=>Object.keys(r.sp||{}).forEach(c=>codes.add(c)));
   [...codes].sort((a,b)=>nm(a).localeCompare(nm(b))).forEach(c=>$("sp").add(new Option(`${nm(c)} (${c})`,c)));

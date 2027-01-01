@@ -1,0 +1,29 @@
+/* Shared site colors and navigation. Keep printed packing lists ink-friendly. */
+@media screen {
+ :root{--ink:#103d36;--muted:#496661;--line:#cadcd3;--accent:#136359;--paper:#f6f5e9;--pine:#0b3732;--foam:#b1e0dd;--sun:#ffda91}
+ body{background:linear-gradient(#e1f1ed,transparent 560px),var(--paper);color:var(--ink);min-height:100vh}
+ main>nav,body>header{
+  color:#fff;background:var(--pine);border:0;align-items:center;
+  box-shadow:0 0 0 100vmax var(--pine);clip-path:inset(0 -100vmax);
+ }
+ main>nav{display:flex;flex-wrap:wrap;gap:12px;padding:17px 0}
+ body main{padding-top:0}
+ main>nav a,body>header a{color:#fff;text-decoration:none}
+ main>nav a:hover,body>header a:hover{color:var(--sun);text-decoration:underline;text-underline-offset:4px}
+ main>nav>a:first-child,body>header .brand{display:inline-flex;align-items:center;gap:12px}
+ main>nav>a:first-child:before,body>header .brand:before{
+  content:"";width:40px;height:34px;background:url(pines.svg) center/contain no-repeat;flex:none
+ }
+ body>header a.brand{border:0;padding:0}
+ body>header nav a{border-color:#64938a}
+ .workspace aside{background:linear-gradient(#dfefea,#f7f7ed 370px)}
+ .workspace .eyebrow,main .eyebrow,main .kicker{color:#15635c}
+ main article,.kit,main .bar{border-color:#c1d8d1;box-shadow:0 4px 12px #134d4110}
+ main .intro,main>header{padding-block:40px;margin:0}
+ main .intro h1{font:normal clamp(36px,5vw,54px)/1.1 Georgia,serif}
+ @media(max-width:600px){
+  main>nav{padding:12px 0;font-size:14px}
+  body>header .brand:before{width:26px}
+  body>header .brand{gap:5px;font-size:16px}
+ }
+}
