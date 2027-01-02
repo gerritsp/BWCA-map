@@ -7,6 +7,9 @@
 <title>BWCA · Coverage &amp; Limitations</title>
 <style>
 :root{--ink:#193b35;--muted:#61736b;--paper:#f7f8f2;--line:#dbe3d8;--accent:#256653;--card:#fff}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 system-ui,sans-serif}main{max-width:880px;margin:auto;padding:28px 22px 64px}nav{display:flex;justify-content:space-between;gap:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}nav div{display:flex;gap:18px}a{color:var(--accent)}nav a{text-decoration:none;font-weight:650}.eyebrow{margin:42px 0 8px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}h1{font:44px/1.12 Georgia,serif;margin:0 0 18px}h2{font:27px/1.25 Georgia,serif;margin:36px 0 8px}p,li{color:var(--muted)}.summary{padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card)}table{width:100%;border-collapse:collapse;margin:18px 0;background:var(--card)}th,td{text-align:left;vertical-align:top;padding:13px;border-bottom:1px solid var(--line)}th{width:32%;color:var(--ink)}footer{margin-top:42px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}@media(max-width:600px){main{padding:20px 16px 48px}h1{font-size:35px}nav{flex-direction:column}table,tbody,tr,th,td{display:block}th{width:auto;border-bottom:0;padding-bottom:2px}td{padding-top:2px}}
+.landings{border-bottom:1px solid var(--line);padding:14px 0}
+.landings summary{cursor:pointer;font-weight:700}
+.landings a{display:inline-block;padding:6px 9px;margin:2px;border:1px solid var(--line);border-radius:6px;background:white}
 </style>
 <link rel="stylesheet" href="northwoods.css">
 <link rel="stylesheet" href="photo-heading.css">
@@ -24,10 +27,79 @@
 <table>
  <tr><th>Lake search</th><td>1,361 fisheries bundles, including 1,332 lakes with Minnesota DNR DOW identifiers.</td></tr>
  <tr><th>Entry points</th><td>The map shows 69 numbered entry points. Some routes are limited to nearby lakes.</td></tr>
- <tr><th>Portages</th><td>905 mapped portage segments. Of 1,810 landing sides, 1,753 can reach mapped water without returning across the same carry. Seven more require “Include estimated approaches (unverified)”. The other 50 need review, including potential trailheads. Orange dotted lines identify the 136 portages awaiting routing review.</td></tr>
+ <tr><th>Portages</th><td>905 mapped portage segments. Of 1,810 landing sides, 1,753 can reach mapped water without returning across the same carry. Nine more require “Include estimated approaches (unverified)”. The remaining 48 ends include possible trailheads. Orange dotted lines identify the 136 portages awaiting routing review.</td></tr>
  <tr><th>Routing</th><td>A* and Dijkstra use the same estimated-time cost and the same generated graph. The interactive map also checks 3,167 additional perennial stream segments when the usual network has no route. Algorithm agreement does not prove that the underlying geometry or field conditions are correct.</td></tr>
  <tr><th>Source snapshot</th><td>The current checked-in entry-point source snapshot is from 2026. Individual source datasets have their own dates and refresh procedures in the data provenance record.</td></tr>
 </table>
+
+<details class="landings">
+ <summary>Find a portage that needs review</summary>
+ <p>Choose a trail number to see its mapped endpoint. A and B label opposite ends of a trail. They don’t indicate travel direction.</p>
+ <h3>Walk near Moose Lake</h3>
+ <a href="bwca_graph_map.html#portage=879:a">879A · Moose–Flash</a>
+ <h3>Estimated connections</h3>
+ <p>Turn on “Include estimated approaches” to preview these connections. The trail around Devil’s Cascade (261A) is incomplete. The Phoebe River landing (643B) is approximate.</p>
+ <a href="bwca_graph_map.html#portage=123:a">123A</a>
+ <a href="bwca_graph_map.html#portage=261:a">261A</a>
+ <a href="bwca_graph_map.html#portage=385:a">385A</a>
+ <a href="bwca_graph_map.html#portage=643:b">643B</a>
+ <a href="bwca_graph_map.html#portage=676:b">676B</a>
+ <a href="bwca_graph_map.html#portage=814:a">814A</a>
+ <a href="bwca_graph_map.html#portage=819:a">819A</a>
+ <a href="bwca_graph_map.html#portage=887:b">887B</a>
+ <a href="bwca_graph_map.html#portage=888:b">888B</a>
+ <h3>Possible trailheads</h3>
+ <p>These 15 ends are opposite a landing used by an entry route. Some carries start on land, so a missing water connection can be correct.</p>
+ <a href="bwca_graph_map.html#portage=164:a">164A</a>
+ <a href="bwca_graph_map.html#portage=171:a">171A</a>
+ <a href="bwca_graph_map.html#portage=679:a">679A</a>
+ <a href="bwca_graph_map.html#portage=680:b">680B</a>
+ <a href="bwca_graph_map.html#portage=697:a">697A</a>
+ <a href="bwca_graph_map.html#portage=701:b">701B</a>
+ <a href="bwca_graph_map.html#portage=710:a">710A</a>
+ <a href="bwca_graph_map.html#portage=716:a">716A</a>
+ <a href="bwca_graph_map.html#portage=717:b">717B</a>
+ <a href="bwca_graph_map.html#portage=726:b">726B</a>
+ <a href="bwca_graph_map.html#portage=727:a">727A</a>
+ <a href="bwca_graph_map.html#portage=813:b">813B</a>
+ <a href="bwca_graph_map.html#portage=860:a">860A</a>
+ <a href="bwca_graph_map.html#portage=870:a">870A</a>
+ <a href="bwca_graph_map.html#portage=906:b">906B</a>
+ <h3>Other ends without a water connection</h3>
+ <a href="bwca_graph_map.html#portage=5:b">5B</a>
+ <a href="bwca_graph_map.html#portage=62:a">62A</a>
+ <a href="bwca_graph_map.html#portage=110:b">110B</a>
+ <a href="bwca_graph_map.html#portage=120:b">120B</a>
+ <a href="bwca_graph_map.html#portage=123:b">123B</a>
+ <a href="bwca_graph_map.html#portage=262:b">262B</a>
+ <a href="bwca_graph_map.html#portage=276:a">276A</a>
+ <a href="bwca_graph_map.html#portage=348:b">348B</a>
+ <a href="bwca_graph_map.html#portage=385:b">385B</a>
+ <a href="bwca_graph_map.html#portage=455:b">455B</a>
+ <a href="bwca_graph_map.html#portage=463:a">463A</a>
+ <a href="bwca_graph_map.html#portage=479:b">479B</a>
+ <a href="bwca_graph_map.html#portage=578:a">578A</a>
+ <a href="bwca_graph_map.html#portage=605:b">605B</a>
+ <a href="bwca_graph_map.html#portage=612:a">612A</a>
+ <a href="bwca_graph_map.html#portage=676:a">676A</a>
+ <a href="bwca_graph_map.html#portage=705:b">705B</a>
+ <a href="bwca_graph_map.html#portage=721:b">721B</a>
+ <a href="bwca_graph_map.html#portage=722:b">722B</a>
+ <a href="bwca_graph_map.html#portage=728:b">728B</a>
+ <a href="bwca_graph_map.html#portage=740:b">740B</a>
+ <a href="bwca_graph_map.html#portage=743:a">743A</a>
+ <a href="bwca_graph_map.html#portage=793:b">793B</a>
+ <a href="bwca_graph_map.html#portage=814:b">814B</a>
+ <a href="bwca_graph_map.html#portage=819:b">819B</a>
+ <a href="bwca_graph_map.html#portage=821:b">821B</a>
+ <a href="bwca_graph_map.html#portage=838:b">838B</a>
+ <a href="bwca_graph_map.html#portage=866:a">866A</a>
+ <a href="bwca_graph_map.html#portage=869:b">869B</a>
+ <a href="bwca_graph_map.html#portage=887:a">887A</a>
+ <a href="bwca_graph_map.html#portage=888:a">888A</a>
+ <a href="bwca_graph_map.html#portage=889:a">889A</a>
+ <a href="bwca_graph_map.html#portage=899:a">899A</a>
+</details>
 
 <h2>Known gaps</h2>
 <ul>

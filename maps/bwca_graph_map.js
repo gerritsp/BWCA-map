@@ -3,7 +3,18 @@ const lakeBundlePromises = new Map();
 function escapeHTML(value) {
     return String(value ?? "N/A").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+function detourHint(route, directMeters, options, preview) {
+    if (!route || options.allowEstimatedApproaches ||
+            route.distance < Math.max(5000, 3 * directMeters)) return "";
+    const shorter = preview({...options, allowEstimatedApproaches: true});
+    if (!shorter || shorter.distance >= route.distance / 2 ||
+            !shorter.path.some(id => id.includes(":estimate"))) return "";
+    return " Long detour. A " + (shorter.distance / 1000).toFixed(1) +
+        " km alternative depends on unverified access. Enable estimated approaches to preview it.";
+}
 function portageTooltip(p) {
+    if (p.portage_number === 261 && p.usfs_id === 6064) return "Devil’s Cascade (estimated total, trail incomplete) · 150 rods";
+    if (p.portage_number === 879 && p.usfs_id === 5213) return "Moose–Flash (estimated with road walk) · 360 rods";
     const name = p.name || (p.portage_number != null ? `Portage ${p.portage_number}` : "Unnamed portage");
     const rods = Number.isFinite(p.length_rods) ? Number(p.length_rods.toFixed(1)) : null;
     const length = rods == null ? "Rods unavailable" : `${rods} ${rods === 1 ? "rod" : "rods"}`;
@@ -194,6 +205,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             const p = feature.properties;
             const label = escapeHTML(p.name || "(unnamed)");
             const rods = p.length_rods == null ? "N/A" : `${p.length_rods.toFixed(1)} rods`;
+            const lengthLabel = [261, 879].includes(p.portage_number) ? "Mapped segment only" : rods;
             layer.bindTooltip(portageTooltip(p), {sticky: true});
             const snappedNote = (p.start_snapped || p.end_snapped)
                 ? '<span style="color:#7c3aed;font-size:11px;">Endpoint adjusted &mdash; not surveyed</span><br>'
@@ -206,13 +218,15 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
                 routingNote += '<span style="color:#c2410c;font-size:11px;"><b>Routing review needed:</b> at least one landing lacks a confirmed water connection.</span><br>';
             }
             if (p.usfs_id === 5213 && p.lake_a === "Moose" && p.lake_b === "Flash" && p.routing_type_a === "unresolved") {
-                routingNote += "The map uses an approximate 41 m approach to Moose Lake. Verify the landing before travel.<br>";
+                routingNote += "Plan for about 360 rods total, including roughly 100 rods via Moose Lake Road and the entry #25 parking lot. The road walk is not traced.<br>";
             }
+            if (p.portage_number === 261) routingNote += "Devil’s Cascade requires a carry. The mapped trail is incomplete. Allow about 150 rods total. The downstream landing is unverified.<br>";
+            if (p.portage_number === 643) routingNote += "The Phoebe River landing is estimated. Verify the carry and river conditions before travel.<br>";
             if (!routingNote && p.routing_status === "review") routingNote = "<b>Routing review needed.</b><br>";
             if (p.estimated_approach) routingNote += `Estimated access to ${escapeHTML(p.estimated_approach.water)}. ${escapeHTML(p.estimated_approach.basis)}<br>`;
             bindFeatureInfo(layer,
                 `<b>Portage #${escapeHTML(p.portage_number ?? "N/A")}</b> (USFS ID ${escapeHTML(p.usfs_id ?? "N/A")})<br>` +
-                `${label} &mdash; ${rods}<br>` +
+                `${label} &mdash; ${lengthLabel}<br>` +
                 `${escapeHTML(p.lake_a || "N/A")} &rarr; ${escapeHTML(p.lake_b || "N/A")}<br>` +
                 snappedNote +
                 routingNote +
@@ -264,7 +278,9 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         }),
         onEachFeature: function (feature, layer) {
             const p = feature.properties;
-            const note = extraStream(p) ? " (paddling unverified)" : "";
+            const note = p.river_id === 336 ? " (Devil’s Cascade — portage required)" :
+                p.river_id === 2400 ? " (check the Hazel Lake portage)" :
+                extraStream(p) ? " (paddling unverified)" : "";
             layer.bindTooltip(`${escapeHTML(p.name || "Unnamed stream")} &mdash; ${escapeHTML(p.strm_type || "Unknown type")}${note}`);
         }
     }).addTo(map);
@@ -363,18 +379,34 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     ).addTo(map);
 
     if (!boundaryBounds.isValid()) map.fitBounds(lakesLayer.getBounds());
-    function zoomToLakeFromHash() {
+    function zoomFromHash() {
   try {
-        const guid = new URLSearchParams(location.hash.slice(1)).get("lake");
+        const params = new URLSearchParams(location.hash.slice(1));
+        const landing = /^(\d+):([ab])$/.exec(params.get("portage"));
+        if (landing) {
+            const trail = portagesLayer.getLayers().find(layer =>
+                layer.feature.properties.portage_number === Number(landing[1]));
+            if (!trail) return;
+            const points = trail.getLatLngs();
+            const point = landing[2] === "a" ? points[0] : points[points.length - 1];
+            map.setView(point, 16);
+            L.popup().setLatLng(point).setContent(
+                "<b>Portage " + landing[1] + " · end " + landing[2].toUpperCase() +
+                "</b><br>Routing review needed<br>" + point.lat.toFixed(5) + ", " +
+                point.lng.toFixed(5) + "<br>Mapped endpoint only. Verify access before travel."
+            ).openOn(map);
+            return;
+        }
+        const guid = params.get("lake");
         if (!guid) return;
         const layer = lakeLayersByGuid.get(guid);
         if (!layer) return;
         map.fitBounds(layer.getBounds(), { maxZoom: 14 });
         if (mode === "explore" && lakeDetailsEnabled.checked) openLakeData(layer, guid);
-      } catch (err) { console.error("lake hash zoom failed", err); }
+      } catch (err) { console.error("map link zoom failed", err); }
     }
-    zoomToLakeFromHash();
-    window.addEventListener("hashchange", zoomToLakeFromHash);
+    zoomFromHash();
+    window.addEventListener("hashchange", zoomFromHash);
 
     const engine = GraphEngine.createGraphEngine(turf, lakes, rivers, fires);
     const {
@@ -511,13 +543,17 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const algorithm = document.getElementById("route-algorithm").value;
         const streamMode = document.getElementById("stream-mode").value;
         const started = performance.now();
-        const result = GraphEngine.shortestPath(engine, "start", "end", {
+        const options = {
             algorithm, streamMode,
             avoidBurnAreas,
             allowEstimatedApproaches: document.getElementById("estimated-approaches").checked,
             carries: Number(document.getElementById("route-carries").value),
             geographicFloor: true,
-        });
+        };
+        const search = settings => GraphEngine.shortestPath(engine, "start", "end", settings);
+        const result = search(options);
+        const hint = result ? detourHint(result, GraphEngine.greatCircleMeters(
+            engine.nodes.get("start").coord, engine.nodes.get("end").coord), options, search) : "";
         const elapsedMs = performance.now() - started;
         if (routeLayer) map.removeLayer(routeLayer);
 
@@ -537,9 +573,16 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         const ROUTE_COLORS = { portage: "#7c2d12", paddle: "#1d4ed8", river: "#0891b2", approach: "#d97706" };
 
         routeLayer = L.geoJSON(
-            segments.map((s) => ({ type: "Feature", properties: { kind: s.kind, perennial: s.perennial }, geometry: s.geometry })),
+            segments.map(s => ({
+                type: "Feature",
+                properties: { kind: s.kind, perennial: s.perennial },
+                // Mark the limits of an untraced walk, never draw a fictitious trail.
+                geometry: s.geometry.carryContinuation
+                    ? {type: "MultiPoint", coordinates: s.geometry.coordinates} : s.geometry
+            })),
             {
                 interactive: false,
+                pointToLayer: (_, latlng) => L.circleMarker(latlng, {radius: 5, fillOpacity: 0.85, interactive: false}),
                 style: (feature) => ({
                     color: feature.properties.perennial && feature.properties.kind === "river" ? "#0e7490" : ROUTE_COLORS[feature.properties.kind],
                     smoothFactor: 0, // Keep shoreline bends when zooming out.
@@ -552,7 +595,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         ).addTo(map);
 
         const rods = segments
-            .filter((s) => s.kind === "portage")
+            .filter(s => s.kind === "portage" || s.geometry.carryContinuation)
             .reduce((sum, s) => sum + s.routeDistance / GraphEngine.ROD_TO_METERS, 0);
         const paddleKm = segments
             .filter((s) => s.kind === "paddle")
@@ -561,7 +604,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             .filter((s) => s.kind === "river")
             .reduce((sum, s) => sum + s.routeDistance, 0) / 1000;
         const approachKm = segments
-            .filter((s) => s.kind === "approach")
+            .filter(s => s.kind === "approach" && !s.geometry.carryContinuation)
             .reduce((sum, s) => sum + s.routeDistance, 0) / 1000;
 
         const reviewNumbers = new Set();
@@ -569,6 +612,14 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
             const match = /^portage:(\d+):/.exec(id);
             if (match && reviewPortages.has(match[1])) reviewNumbers.add(match[1]);
         }
+        const walkNotes = [];
+        segments.forEach((edge, i) => {
+            if (!edge.geometry.carryContinuation) return;
+            walkNotes.push([result.path[i], edge.to].includes("portage:879:a")
+                ? "Moose–Flash includes an untraced walk via Moose Lake Road and the entry #25 parking lot."
+                : "Carry around Devil’s Cascade. The downstream trail and landing are unverified.");
+        });
+        if (walkNotes.length) walkNotes.push("Orange dots mark the gap, not a surveyed trail. Estimated walking distance is included.");
         const reviewNote = reviewNumbers.size
             ? ` Routing review needed for portage ${[...reviewNumbers].join(", ")}.` : "";
 
@@ -588,7 +639,7 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
         ].filter(Boolean).join(" · ");
         document.getElementById("route-search").textContent =
             `${algorithmName} searched ${result.expanded.toLocaleString()} graph nodes in ${elapsedMs.toFixed(1)} ms.`;
-        document.getElementById("route-status-text").textContent = (streamNote + reviewNote + estimateNote).trim();
+        document.getElementById("route-status-text").textContent = (walkNotes.join(" ") + streamNote + reviewNote + estimateNote + hint).trim();
         const summary = document.getElementById("route-summary");
         summary.hidden = false;
         // Settings may be below the fold on a phone.

@@ -162,6 +162,9 @@
                     ? Math.max(edge.weight, edge.directDistance || 0) : edge.weight;
                 const speed = speeds[edge.kind] || speeds.paddle;
                 let edgeCost = routeDistance / speed;
+                if (edge.kind === "approach" && edge.geometry?.carryContinuation) {
+                    edgeCost = routeDistance * carries / speeds.portage;
+                }
                 if (edge.kind === "portage") {
                     edgeCost = edgeCost * carries + portageOverhead;
                 }
@@ -663,11 +666,27 @@
         const streamNodes = new Set();
         const streamStops = new Map();
         const liveStops = new Map();
+        // These centerlines run through documented carries. Suppress them for
+        // both saved edges and click-time snapping. See docs/portage-sources.md.
+        const carryRivers = new Map((rivers?.features || [])
+            .filter(f => (f.properties.river_id === 336 && f.properties.name === "Little Indian Sioux River") ||
+                         (f.properties.river_id === 2400 && f.properties.name === "Phoebe River"))
+            .map(f => [f.properties.river_id, f]));
+        const hazelJunction = "river-junction:4166:a:2400";
+        const bypasses = new Map();
+        for (const {properties: r} of carryRivers.values()) {
+            const ends = new Set([r.node_b]);
+            if (r.river_id === 2400) ends.add(hazelJunction);
+            bypasses.set(r.node_a, ends);
+        }
+
         function extendNetwork(data, portages) {
             const streams = (rivers?.features || []).filter(f =>
                 !f.properties.routable && f.properties.strm_type === "Stream (Perennial)");
-            if (!streams.length && !portages) return data;
-            const rows = data.nodes.slice(), edges = data.edges.slice();
+            if (!streams.length && !portages && !bypasses.size) return data;
+            const rows = data.nodes.slice();
+            const edges = data.edges.filter(([a, b, , kind]) =>
+                kind !== "river" || (!bypasses.get(a)?.has(b) && !bypasses.get(b)?.has(a)));
             const byId = new Map(rows.map(row => [row[0], row]));
             const access = new Map();
             const attached = new Set();
@@ -701,6 +720,12 @@
                     "approach", null, undefined, stream]);
             }
 
+            function carryWalk(a, b, rods) {
+                // Schematic only. The renderer omits the unsurveyed line.
+                const coordinates = [byId.get(a)[2], byId.get(b)[2]];
+                edges.push([a, b, rods * ROD_TO_METERS, "approach",
+                    {type: "LineString", coordinates, carryContinuation: true}]);
+            }
             const boxes = streams.map(f => turf.bbox(f));
             const stops = new Map();
             for (const {properties: p} of portages?.features || []) {
@@ -712,15 +737,53 @@
                     const [x, y] = coord;
                     const guid = p["unique_guid_" + side];
                     const lake = lakesById.get(guid);
-                    // USFS 5213 ends about 41 m short of its recorded Moose
-                    // shoreline. Bound this exception to that specific landing.
-                    if (p.usfs_id === 5213 && side === "a" && lake && p.lake_a === "Moose" && p.lake_b === "Flash") {
-                        const shore = nearestShore(lake, coord);
-                        if (shore.distance <= 45) {
-                            insert(id + ":moose", guid, shore.point);
-                            approach(id, id + ":moose");
-                            continue;
+                    // Use the public Moose landing, not the nearest bit of shore.
+                    // The road walk is additional to the trail from the parking lot.
+                    if (id === "portage:879:a" && p.usfs_id === 5213 && lake &&
+                            p.lake_a === "Moose" && p.lake_b === "Flash") {
+                        const entry = "entry:25:1:lake";
+                        const landing = byId.get(entry);
+                        const i = edges.findIndex(([a,b,,kind]) => kind === "portage" &&
+                            a === id && b === "portage:879:b");
+                        if (i >= 0 && landing && landing[1] === guid &&
+                                greatCircleMeters(coord, landing[2]) < 510) {
+                            edges[i] = edges[i].slice();
+                            edges[i][2] = 260 * ROD_TO_METERS;
+                            carryWalk(id, entry, 100);
                         }
+                        continue;
+                    }
+                    // The recorded Devil's Cascade segment stops before the falls.
+                    // The remaining walk to the Loon side is only a planning estimate.
+                    if (id === "portage:261:a" && p.usfs_id === 6064) {
+                        const end = carryRivers.get(336)?.properties.node_a;
+                        const landing = byId.get(end);
+                        if (guid && landing && landing[1] === guid && p.length_rods > 50 && p.length_rods < 60 &&
+                                greatCircleMeters(coord, landing[2]) < 230) {
+                            const anchor = id + ":estimate";
+                            insert(anchor, null, landing[2]);
+                            carryWalk(id, anchor, 150 - p.length_rods);
+                            approach(anchor, end);
+                        }
+                        continue;
+                    }
+                    // Connect the Hazel carry only toward Knight. Reuse the
+                    // existing Welp Creek junction and keep the river bends.
+                    if (id === "portage:643:b" && p.usfs_id === 7145) {
+                        const river = carryRivers.get(2400);
+                        const end = hazelJunction;
+                        if (!river || !byId.has(end)) continue;
+                        const snap = turf.nearestPointOnLine(river, coord, {units: "meters"});
+                        const junction = turf.nearestPointOnLine(river, byId.get(end)[2], {units: "meters"});
+                        if (snap.properties.pointDistance > 46 || junction.properties.pointDistance > 1 ||
+                                snap.properties.totalDistance >= junction.properties.totalDistance) continue;
+                        const anchor = id + ":estimate";
+                        insert(anchor, null, snap.geometry.coordinates);
+                        approach(id, anchor);
+                        const reach = turf.lineSliceAlong(river, snap.properties.totalDistance,
+                            junction.properties.totalDistance, {units: "meters"});
+                        edges.push([anchor, end, turf.length(reach, {units:"meters"}), "river", reach.geometry, false]);
+                        continue;
                     }
                     // A stale lake assignment can leave a landing inside a
                     // different mapped lake. Only attach at the actual point.
@@ -813,7 +876,7 @@
         const riverSnapBySegment = new Map();
         const lakeBboxCache = new Map();
 
-        const routableRivers = rivers ? rivers.features.filter((f) => f.properties.routable) : [];
+        const routableRivers = rivers ? rivers.features.filter(f => f.properties.routable && !carryRivers.has(f.properties.river_id)) : [];
         const riverBBoxes = routableRivers.map((f) => turf.bbox(f));
 
         function bboxesOverlap(a, b) {

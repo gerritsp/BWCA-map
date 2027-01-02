@@ -87,18 +87,48 @@ console.log("Still missing independent water access", missing.length, missing);
 console.log("Estimate to reach water", needsEstimate);
 // Pin the specific gaps so fixing one cannot hide a regression elsewhere.
 const knownGaps = new Set([
-    "5:b", "62:a", "110:b", "120:b", "123:b", "164:a", "171:a", "261:a",
+    "5:b", "62:a", "110:b", "120:b", "123:b", "164:a", "171:a",
     "262:b", "276:a", "348:b", "385:b", "455:b", "463:a", "479:b", "578:a",
-    "605:b", "612:a", "643:b", "676:a", "679:a", "680:b", "697:a", "701:b",
+    "605:b", "612:a", "676:a", "679:a", "680:b", "697:a", "701:b",
     "705:b", "710:a", "716:a", "717:b", "721:b", "722:b", "726:b", "727:a",
     "728:b", "740:b", "743:a", "793:b", "813:b", "814:b", "819:b", "821:b",
     "838:b", "860:a", "866:a", "869:b", "870:a", "887:a", "888:a", "889:a",
     "899:a", "906:b",
 ]);
 for (const id of missing) assert(knownGaps.has(id.slice("portage:".length)), id);
-assert.deepEqual(needsEstimate.map(id => id.slice(8)), ["123:a", "385:a", "676:b", "814:a", "819:a", "887:b", "888:b"]);
+assert.deepEqual(needsEstimate.map(id => id.slice(8)), ["123:a", "261:a", "385:a", "643:b", "676:b", "814:a", "819:a", "887:b", "888:b"]);
 for (const id of ["portage:879:a", "portage:879:b", "portage:602:b", "portage:607:a"]) {
     assert(!missing.includes(id) && !needsEstimate.includes(id), id);
 }
 assert.deepEqual([...estimated].sort((a, b) => a - b), [123, 385, 676, 814, 819, 887, 888]);
 console.log(`Tested ${portages.length * 2} landing sides with their own carry removed. All ${entries.length} entries route onward with default settings.`);
+
+// Neither saved centerlines nor click-time snapping can cross these carries.
+for (const [number, riverId, side, endSide] of [[261, 336, "a", "a"], [643, 2400, "b", "b"]]) {
+    const river = read("rivers").features.find(f => f.properties.river_id === riverId).properties;
+    const from = "portage:" + number + ":" + (side === "a" ? "b" : "a");
+    const to = river["node_" + endSide];
+    const landing = "portage:" + number + ":" + side;
+    assert(!engine.adjacency.get(river.node_a).some(edge => edge.kind === "river"));
+    assert(!Graph.shortestPath(engine, landing, landing + ":estimate", options)?.edges
+        .some(edge => edge.kind === "approach" && edge.to.endsWith(":estimate")));
+    for (const [a, b] of [[from, to], [to, from]]) {
+        const settings = {...options, allowEstimatedApproaches: true};
+        const route = Graph.shortestPath(engine, a, b, settings);
+        assert(route.path.includes(landing + ":estimate"));
+        assert(route.edges.some(e => e.kind === "portage"));
+        assert(route.distance < (number === 261 ? 800 : 2700));
+        const check = Graph.shortestPath(engine, a, b, {...settings, algorithm: "dijkstra"});
+        assert(Math.abs(check.cost - route.cost) < 1e-6);
+    }
+}
+
+const coverage = fs.readFileSync("maps/limitations.html", "utf8");
+const links = Array.from(coverage.matchAll(/#portage=(\d+:[ab])"/g), m => "portage:" + m[1]);
+assert.deepEqual(links.sort(), [...missing, ...needsEstimate, "portage:879:a"].sort());
+const mooseStart = "entry:25:1:lake", flash = "portage:879:b";
+for (const carries of [1, 3]) {
+    const trip = Graph.shortestPath(engine, mooseStart, flash, {...options, carries});
+    assert(Math.abs(trip.distance - 360 * Graph.ROD_TO_METERS) < 0.1);
+    assert(Math.abs(trip.estimatedMinutes - (trip.distance * carries / 50 + 5)) < 0.01);
+}

@@ -120,7 +120,10 @@ for (const a of moose) for (const b of flash) {
         const carries = route.edges.filter(e => e.kind === "portage");
         assert.equal(carries.length, 1);
         assert.match(carries[0].to, /^portage:879:[ab]$/);
-        assert(route.edges.some(e => e.kind === "approach" && Math.abs(e.weight - 40.9) < 0.2));
+        assert(route.path.includes("entry:25:1:lake"));
+        const road = route.edges.find(e => e.geometry.carryContinuation);
+        assert(road && road.kind === "approach");
+        assert(Math.abs((road.weight + carries[0].weight) / Graph.ROD_TO_METERS - 360) < 0.01);
         assert(!route.edges.some(e => e.perennial));
     }
     engine.clearRiverSnapEdges();

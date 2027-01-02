@@ -22,6 +22,10 @@ const source = fs.readFileSync('Templates/js_template.js', 'utf8').split('    fu
   assert.equal(context.lakeAreaHTML(null), "Area: N/A");
   assert.match(context.lakeBundleHTML(null, {acres:320}), /0.50 sq mi/);
   const tooltip = context.portageTooltip;
+  const preview = opts => opts.allowEstimatedApproaches ? {distance: 800, path: ["portage:261:a:estimate"]} : null;
+  assert.match(context.detourHint({distance: 75000}, 600, {}, preview), /0.8 km/);
+  assert.equal(context.detourHint({distance: 75000}, 600, {allowEstimatedApproaches:true}, assert.fail), "");
+  assert.equal(context.detourHint({distance: 1200}, 600, {}, assert.fail), "");
   assert.equal(tooltip({name: 'Portage 876', length_rods: 377.4}), 'Portage 876 · 377.4 rods');
   assert.equal(tooltip({portage_number: 886, length_rods: 268}), 'Portage 886 · 268 rods');
   assert.equal(tooltip({name: '<test>', length_rods: 1}), '&lt;test&gt; · 1 rod');
