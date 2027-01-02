@@ -183,7 +183,10 @@ document.querySelectorAll("input,select").forEach(el=>el.addEventListener("input
 $("sp").addEventListener("input",()=>{const enabled=!!$("sp").value;document.querySelectorAll(".species-limit").forEach(el=>{el.disabled=!enabled;if(!enabled)el.value="";});render();});
 $("ep").addEventListener("input",()=>{document.querySelectorAll(".trip-limit").forEach(el=>el.disabled=!$("ep").value);render();});
 $("reset").addEventListener("click",()=>{document.querySelectorAll("input").forEach(el=>el.value="");document.querySelectorAll("select").forEach(el=>el.selectedIndex=0);document.querySelectorAll(".trip-limit,.species-limit").forEach(el=>el.disabled=true);sortKey="n";sortDir=1;render();});
-Promise.all([fetch("lake_search_index.json").then(r=>r.json()),loadAccessIndex(),fetch("fisheries/species.json").then(r=>r.json())]).then(([d,a,s])=>{
+// Skip automatic data downloads for self-identified bulk crawlers (maps/robots.txt).
+if (/\b(GPTBot|ClaudeBot|CCBot|Bytespider|Amazonbot|AhrefsBot|SemrushBot|MJ12bot)\b/i.test(globalThis.navigator?.userAgent || "")) {
+    document.getElementById("count").textContent = "Automatic data loading is disabled for bulk crawlers.";
+} else Promise.all([fetch("lake_search_index.json").then(r=>r.json()),loadAccessIndex(),fetch("fisheries/species.json").then(r=>r.json())]).then(([d,a,s])=>{
   data=d.map(row=>({...row,n:lakeDisplayName(row.g,row.n)}));
   access=a;speciesNames=s;entryByCode=new Map(a.entries.map(entry=>[entry.code,entry]));
   a.entries.forEach(entry=>$("ep").add(new Option(entry.name,entry.code)));

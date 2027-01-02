@@ -824,7 +824,10 @@ const LAKES_URL = "bwca_graph_map_lakes.json";
     entryPointsLayer.on("click", e => routeClick(e, "entry"));
     }
 
-    Promise.all([
+    // Skip automatic data downloads for self-identified bulk crawlers (maps/robots.txt).
+    if (/\b(GPTBot|ClaudeBot|CCBot|Bytespider|Amazonbot|AhrefsBot|SemrushBot|MJ12bot)\b/i.test(globalThis.navigator?.userAgent || "")) {
+        document.getElementById("map").textContent = "Automatic data loading is disabled for bulk crawlers.";
+    } else Promise.all([
         fetchGeoJSON(LAKES_URL),
         fetch(CAMPSITES_URL).then((r) => r.json()),
         fetch(PORTAGES_URL).then((r) => r.json()),
